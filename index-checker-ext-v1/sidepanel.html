@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Index Checker</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Index Checker</h1>
+      <p>Indexed pages from Google <code>site:</code> searches</p>
+    </div>
+  </header>
+
+  <!-- DOMAINS -->
+  <section class="card">
+    <div class="card-head static"><span>Domains</span><span id="domainCount" class="muted"></span></div>
+    <div class="card-body">
+      <label for="domains">One domain per line</label>
+      <textarea id="domains" rows="5" spellcheck="false" placeholder="example.com&#10;another-site.org"></textarea>
+      <div class="grid2">
+        <div><label for="minDelay">Min delay (sec)</label><input type="number" id="minDelay" min="1" max="120"></div>
+        <div><label for="maxDelay">Max delay (sec)</label><input type="number" id="maxDelay" min="1" max="120"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="nameSearch"> Also run a name search (rank, protocol, ranking page)</label>
+      <label for="nameMode">Name search query</label>
+      <select id="nameMode">
+        <option value="domain">Domain name (example.com)</option>
+        <option value="brand">Brand name (example)</option>
+      </select>
+      <p class="hint">A pause between searches keeps Google from showing a captcha. If one appears, solve it in the tab that opens and the run continues.</p>
+    </div>
+  </section>
+
+  <!-- AIRTABLE -->
+  <section class="card" id="atCard">
+    <button class="card-head" id="atToggle" type="button" aria-expanded="true">
+      <span class="at-title"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 6h13M6 6v8.5" stroke="currentColor" stroke-width="1.4"/></svg>Airtable</span>
+      <svg class="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="card-body" id="atBody">
+      <label for="token">Personal access token</label>
+      <input type="password" id="token" autocomplete="off" spellcheck="false">
+
+      <label for="base">Base ID or Airtable URL</label>
+      <input type="text" id="base" spellcheck="false" placeholder="appXXXXXXXXXXXXXX or paste the view URL">
+
+      <div class="grid2">
+        <div><label for="table">Table (name or ID)</label><input type="text" id="table" list="tableList" spellcheck="false"></div>
+        <div><label for="view">View (optional)</label><input type="text" id="view" spellcheck="false"></div>
+      </div>
+
+      <label for="matchCol">Match column (search by domain)</label>
+      <input type="text" id="matchCol" list="columnList" spellcheck="false">
+
+      <div class="grid2 map-head"><label>Result</label><label>Airtable column</label></div>
+      <div id="mappings"></div>
+      <button type="button" class="btn ghost small" id="addField">+ Add field</button>
+
+      <label class="check"><input type="checkbox" id="ignoreProto"> Ignore http(s)://, www. and trailing / when matching</label>
+      <label class="check"><input type="checkbox" id="autoUpdate"> Update Airtable automatically after each search</label>
+      <label class="check"><input type="checkbox" id="onlyEmpty"> When loading domains, only rows with an empty result column</label>
+      <label class="check"><input type="checkbox" id="writePartial"> Also write approximate counts when Google hides the total</label>
+
+      <div class="btn-row">
+        <button type="button" class="btn ghost" id="testBtn">Test &amp; load columns</button>
+        <button type="button" class="btn ghost" id="loadBtn">Load domains from view</button>
+      </div>
+      <p id="atMsg" class="msg" role="status"></p>
+      <p class="hint">Token needs <code>data.records:read</code> and <code>data.records:write</code> (plus <code>schema.bases:read</code> for column suggestions) and access to the base. Create one at airtable.com/create/tokens.</p>
+      <datalist id="tableList"></datalist>
+      <datalist id="columnList"></datalist>
+    </div>
+  </section>
+
+  <!-- ACTIONS -->
+  <div class="actions">
+    <button type="button" class="btn primary" id="startBtn">Start</button>
+    <button type="button" class="btn" id="stopBtn" disabled>Stop</button>
+    <button type="button" class="btn" id="retryBtn">Retry failed</button>
+    <button type="button" class="btn" id="clearBtn">Clear results</button>
+  </div>
+  <p id="runMsg" class="msg" role="status"></p>
+  <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+
+  <!-- RESULTS -->
+  <section class="card">
+    <div class="card-head static">
+      <span>Results</span><span id="summary" class="muted"></span>
+    </div>
+    <div class="card-body tight">
+      <div class="btn-row">
+        <button type="button" class="btn primary soft" id="pushBtn">Update Airtable</button>
+        <button type="button" class="btn ghost" id="csvBtn">Export CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Domain</th><th class="num">Indexed</th><th>Name search</th><th>Name search page</th><th>Status</th><th>Airtable</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="empty">No results yet. Add domains above and press Start.</p>
+      </div>
+    </div>
+  </section>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

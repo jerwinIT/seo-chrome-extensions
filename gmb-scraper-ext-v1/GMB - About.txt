@@ -1,0 +1,12 @@
+GMB Data Extractor
+
+Description:
+Automates Google Maps searches for a list of domains to identify associated Google Business Profiles (GMB) and extract available business information.
+
+Features:
+- Bulk Domain Input: Allows users to paste multiple domains for checking.
+- Google Maps Search: Automatically searches Google Maps for businesses associated with each domain.
+- Website Matching: Identifies whether a Google Business Profile has a website matching the searched domain.
+- Rating Extraction: Retrieves the business's available Google rating.
+- Review Extraction: Retrieves the total number of customer reviews when available.
+- Google Maps URL Extraction: Collects the Google Maps URL of each matched business profile for quick access.

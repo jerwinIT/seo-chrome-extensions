@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domain Audit</title>
+<link rel="stylesheet" href="audit.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Domain Audit</h1>
+    <p class="sub">Find domains in your registrar accounts that are missing from your master list.</p>
+  </div>
+  <div class="top-actions">
+    <button id="runBtn" class="primary">Run audit</button>
+    <button id="clearBtn" class="ghost">Clear everything</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="masterPanel">
+    <h2>1. Master list (Airtable)</h2>
+    <p class="hint">Paste or upload one domain per line, or a CSV export. URLs, <code>www.</code> and paths are cleaned automatically.</p>
+    <div class="row">
+      <label class="file">Upload file<input type="file" id="masterFile" accept=".txt,.csv,.tsv"></label>
+      <span class="count" id="masterCount">0 domains</span>
+    </div>
+    <textarea id="masterText" spellcheck="false" placeholder="example.com&#10;another-site.org"></textarea>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>2. Registrar lists</h2>
+      <button id="addRegistrar" class="ghost">Add registrar</button>
+    </div>
+    <p class="hint">Add one list per registrar account (Network Solutions, GoDaddy, Namecheap, and so on).</p>
+    <div id="registrars" class="registrars"></div>
+  </section>
+
+  <section id="results" aria-live="polite"></section>
+</main>
+
+<script src="audit.js"></script>
+</body>
+</html>

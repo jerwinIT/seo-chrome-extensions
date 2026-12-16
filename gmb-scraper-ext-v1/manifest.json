@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "GMB Ratings Scraper for Airtable",
+  "version": "1.0.0",
+  "description": "Visits a list of Google Maps links, reads rating and review count, and exports a CSV for Airtable.",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabs", "scripting", "storage", "downloads", "alarms", "sidePanel"],
+  "host_permissions": [
+    "https://www.google.com/maps/*",
+    "https://maps.google.com/*",
+    "https://maps.app.goo.gl/*",
+    "https://consent.google.com/*",
+    "https://www.google.com/sorry/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open GMB Ratings Scraper" },
+  "side_panel": { "default_path": "sidepanel.html" }
+}

@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Domain Audit",
+  "version": "1.0.0",
+  "description": "Check that every domain in your registrar accounts is recorded in your master list (Airtable).",
+  "permissions": ["storage", "unlimitedStorage"],
+  "action": { "default_title": "Open Domain Audit" },
+  "background": { "service_worker": "background.js" }
+}

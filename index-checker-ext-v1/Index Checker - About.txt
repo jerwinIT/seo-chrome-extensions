@@ -1,0 +1,16 @@
+Index Checker
+
+Description:
+Automates domain indexing checks through Google searches to identify indexed pages, verify HTTPS availability, and retrieve domain information. It also integrates with Airtable to automatically save checking results to the configured database.
+
+Features:
+- Bulk Domain Input: Allows users to paste multiple domains for checking.
+- IP Detection: Automatically detects the current IP address.
+- VPN Verification: Requires an Indonesian (INDO) IP through VPN before allowing the tool to run.
+- Index Checking: Uses Google Index Search (site:domain.com) to retrieve the estimated number of indexed pages.
+- Name Search: Searches domains through Google to check ranking, HTTPS protocol, and ranking pages.
+- Configurable Search Delay: Allows users to set minimum and maximum delays between searches.
+- Airtable Integration: Connects to Airtable using a Personal Access Token and Base ID or Table URL.
+- Automatic Data Entry: Automatically saves checking results to the configured Airtable table.
+- Column Mapping: Allows users to match domain records and map checking results to their corresponding Airtable columns.
+Purpose: To automate domain indexing verification and eliminate manual data entry by sending checking results directly to Airtable.

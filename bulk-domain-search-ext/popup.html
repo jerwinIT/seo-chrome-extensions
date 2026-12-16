@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Bulk Domain Search</title>
+<link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="panel">
+
+    <header class="head">
+      <h1>Bulk Domain Search</h1>
+    </header>
+
+    <section class="block">
+      <label class="block-label" for="domainInput">Paste domains, one per line</label>
+      <textarea id="domainInput" rows="5" placeholder="example.com&#10;https://www.another-example.org/path&#10;third-example.net"></textarea>
+      <div class="row row-between">
+        <button id="loadBtn" class="btn btn-secondary">Add to list</button>
+        <span id="loadHint" class="hint"></span>
+      </div>
+    </section>
+
+    <section class="block totals">
+      <div class="totals-num" id="totalCount">0</div>
+      <div class="totals-label">domains in the list</div>
+    </section>
+
+    <section class="block">
+      <div class="block-label">Search mode for the next batch</div>
+      <div class="chips" id="modeChips">
+        <button class="chip chip-name active" data-mode="name">
+          Name<span class="chip-sub">example</span>
+        </button>
+        <button class="chip chip-root" data-mode="root">
+          Root<span class="chip-sub">example.com</span>
+        </button>
+        <button class="chip chip-site" data-mode="site">
+          Site<span class="chip-sub">site:example.com</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="block-label">Batch size</div>
+      <div class="chips" id="batchChips">
+        <button class="chip size" data-size="5">5</button>
+        <button class="chip size active" data-size="10">10</button>
+        <button class="chip size" data-size="15">15</button>
+        <button class="chip size" data-size="20">20</button>
+      </div>
+      <div class="row row-between delay-row">
+        <label class="delay-label" for="delayInput">Delay between tabs</label>
+        <div class="delay-control">
+          <input type="number" id="delayInput" min="0" max="30" step="0.5" value="2" />
+          <span class="delay-unit">sec</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="block progress-block">
+      <div class="progress-row" data-mode="name">
+        <div class="progress-head">
+          <span class="progress-title">Name search</span>
+          <span class="progress-count" id="countName">0 / 0</span>
+        </div>
+        <div class="bar"><div class="bar-fill fill-name" id="barName"></div></div>
+      </div>
+      <div class="progress-row" data-mode="root">
+        <div class="progress-head">
+          <span class="progress-title">Root search</span>
+          <span class="progress-count" id="countRoot">0 / 0</span>
+        </div>
+        <div class="bar"><div class="bar-fill fill-root" id="barRoot"></div></div>
+      </div>
+      <div class="progress-row" data-mode="site">
+        <div class="progress-head">
+          <span class="progress-title">Site search</span>
+          <span class="progress-count" id="countSite">0 / 0</span>
+        </div>
+        <div class="bar"><div class="bar-fill fill-site" id="barSite"></div></div>
+      </div>
+    </section>
+
+    <section class="block">
+      <label class="toggle-label" for="highlighterToggle">
+        <input type="checkbox" id="highlighterToggle" />
+        Enable highlighter
+      </label>
+      <p class="toggle-hint">
+        Highlights the domain itself on each Google results page — like Ctrl+F, done automatically.
+      </p>
+    </section>
+
+    <div class="captcha-banner hidden" id="captchaBanner" role="alert">
+      <strong>CAPTCHA detected — batch stopped.</strong>
+      <p>Google showed a CAPTCHA or "unusual traffic" page. Solve it in that tab, wait a while, then resume with a larger delay and smaller batch. Note: progress already counted tabs opened before the stop, so check which tabs hit the CAPTCHA.</p>
+      <button id="captchaDismissBtn" class="btn btn-secondary">I've handled it — dismiss</button>
+    </div>
+
+    <p class="hint hint-checkpoint" id="checkpointHint"></p>
+
+    <div class="row batch-actions">
+      <button id="openBatchBtn" class="btn btn-primary btn-block">Open next batch</button>
+      <button id="stopBtn" class="btn btn-secondary btn-stop hidden">Stop</button>
+    </div>
+
+    <footer class="foot">
+      <button id="resetBtn" class="link-btn">Reset progress</button>
+      <span class="foot-divider">·</span>
+      <button id="clearBtn" class="link-btn link-danger">Clear domains</button>
+    </footer>
+
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

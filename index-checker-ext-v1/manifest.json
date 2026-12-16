@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Index Checker – Google site: + Airtable",
+  "version": "1.0.0",
+  "description": "Check how many pages Google has indexed for any domain (site:domain.com) and sync the result to Airtable.",
+  "permissions": ["sidePanel", "tabs", "scripting", "storage"],
+  "host_permissions": ["https://www.google.com/*", "https://api.airtable.com/*"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "action": { "default_title": "Open Index Checker" },
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}

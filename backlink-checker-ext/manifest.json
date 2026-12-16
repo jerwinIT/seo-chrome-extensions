@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Backlink Checker",
+  "version": "1.0.0",
+  "description": "Bulk-check whether pages link to your domain/URL with a given anchor keyword, plus HTTP status.",
+  "permissions": ["tabs", "scripting", "storage", "webRequest"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open Backlink Checker" }
+}

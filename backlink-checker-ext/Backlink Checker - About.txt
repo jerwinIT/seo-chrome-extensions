@@ -1,0 +1,12 @@
+Backlink Checker
+
+Description:
+Automates backlink monitoring by checking link accessibility, expected anchor text, target URLs, and HTTP status codes.
+
+Features:
+- Bulk Checking: Checks multiple backlink URLs simultaneously.
+- Anchor Text Verification: Checks if the expected keyword or anchor text is present.
+- Origin URL Verification: Verifies if the correct target URL is included.
+- HTTP Status Checking: Identifies successful (200) and unsuccessful responses.
+- Background Processing: Runs checks while users perform other tasks.
+- Manual Verification: Flags uncertain results for further investigation.

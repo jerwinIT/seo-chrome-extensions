@@ -1,0 +1,14 @@
+Bulk Domain Search
+
+Description:
+Automates bulk domain searches through Google using three search modes to help evaluate and shortlist potential domains efficiently. It can open multiple search tabs simultaneously, with options for 5, 10, or 20 tabs.
+
+Features:
+- Bulk Domain Input: Allows users to paste multiple domains for searching.
+- Name Search: Searches using domain to find general search results.
+- Root Search: Searches using domain.com to find results specifically associated with the root domain.
+- Indexed Search: Uses site:domain.com to find indexed pages in Google.
+- Multiple Tab Opening: Opens 5, 10, or 20 search tabs simultaneously.
+- HTTPS Verification: Helps evaluate whether domains support HTTPS.
+- Domain Shortlisting: Makes it easier to review search results and identify promising domains.
+Purpose: To speed up domain research and shortlisting by allowing users to evaluate multiple domains across different Google search modes simultaneously.

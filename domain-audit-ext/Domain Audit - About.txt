@@ -1,0 +1,13 @@
+Domain Audit
+
+Description:
+Automates domain inventory auditing by comparing the master domain list from Airtable against domain records in multiple registrar platforms to identify missing or mismatched records.
+
+Features:
+- Master Inventory: Uses copied Airtable domain records as the reference list.
+- Multi-Registrar Support: Allows users to add domain records from different registrars, such as GoDaddy, Network Solutions, and Dynadot.
+- Bulk Input: Supports copying and pasting domain lists exported in TXT format from registrar platforms.
+- Automated Comparison: Compares the master inventory against each registrar's domain records.
+- Missing Domain Detection: Identifies domains present in Airtable but missing from registrar records.
+- Audit Results: Displays comparison results to help users identify and investigate discrepancies.
+Purpose: To simplify daily domain audits and ensure company inventory records in Airtable match the actual records in registrar platforms.

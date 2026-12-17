@@ -6,9 +6,9 @@
   --text: #0f172a;
   --muted: #64748b;
   --faint: #94a3b8;
-  --primary: #4f46e5;
-  --primary-h: #4338ca;
-  --primary-soft: #eef2ff;
+  --primary: #1E2A4A;
+  --primary-h: #141c33;
+  --primary-soft: #edf0f6;
   --c-name: #3b82f6;
   --c-root: #8b5cf6;
   --c-site: #10b981;
@@ -45,8 +45,8 @@ body { width: 360px; }
   width: 30px; height: 30px; border-radius: 8px;
   display: grid; place-items: center;
   color: #fff; font-weight: 700; font-size: 11.5px;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
-  box-shadow: 0 3px 8px rgba(99, 102, 241, .3);
+  background: #1E2A4A;
+  box-shadow: 0 3px 8px rgba(30,42,74,.25);
 }
 .head h1 { font-size: 15px; font-weight: 650; margin: 0; }
 
@@ -83,7 +83,7 @@ textarea {
   transition: border-color .15s, box-shadow .15s;
 }
 textarea::placeholder { color: var(--faint); }
-textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, .15); background: #fff; }
+textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(30,42,74,.14); background: #fff; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
@@ -124,7 +124,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
   border-color: var(--primary);
   color: #fff;
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(79, 70, 229, .3);
+  box-shadow: 0 2px 8px rgba(30,42,74,.25);
 }
 .btn-primary:hover:not(:disabled) { background: var(--primary-h); border-color: var(--primary-h); }
 .btn-primary:disabled { box-shadow: none; }
@@ -140,8 +140,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
   display: flex;
   align-items: baseline;
   gap: 8px;
-  background: linear-gradient(135deg, #eef2ff, #f5f3ff);
-  border-color: #e0e7ff;
+  background: #f5f7fb;
+  border-color: var(--line);
 }
 .totals-num { font-size: 24px; font-weight: 700; color: var(--primary-h); font-variant-numeric: tabular-nums; }
 .totals-label { color: var(--muted); font-weight: 500; }
@@ -195,7 +195,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
   padding: 5px 8px;
   text-align: right;
 }
-.delay-control input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, .15); }
+.delay-control input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(30,42,74,.14); }
 .delay-unit { color: var(--muted); font-size: 12px; }
 
 /* progress */

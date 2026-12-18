@@ -36,6 +36,8 @@ Reads the star rating and review count from a list of Google Maps links, with ra
 
 Goes through a list of domains in Google Search Console and records what the **Security issues** report shows for each property: *No issues detected*, the issue types found (with review status), or *No access* when the property isn't in the signed-in account. It starts from an open Security issues tab and switches properties the way a person would, through the property dropdown with human-like pauses, then exports to CSV or the clipboard.
 
+<img src="preview-images/portfolio/gsc-security-checker.png" alt="GSC Security Issues Checker" width="520">
+
 ## Index Checker
 
 Runs a `site:` search for each domain to get its indexed page count, plus an optional name search to see where the domain ranks and which of its pages comes up. Results can be written straight back to Airtable.

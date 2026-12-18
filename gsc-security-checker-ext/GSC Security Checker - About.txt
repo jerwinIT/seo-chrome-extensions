@@ -1,0 +1,18 @@
+GSC Security Issues Checker
+
+Description:
+Goes through a pasted list of domains in Google Search Console and records what the Security issues report says for each one (for example "No issues detected"), so you don't have to switch properties by hand.
+
+Features:
+- Bulk Domain Input: Paste one domain per line (http://, www. and paths are stripped).
+- Pre-condition Check: Only starts when the current tab is Search Console on the Security issues page, and keeps using that tab and Google account (including /u/1/ style second accounts).
+- Works Like a Person: For every domain it clicks the property dropdown, pastes the domain into "Search property" and presses Enter, the same steps as by hand. Search Console then reloads the Security issues report for that property. It never changes the address bar.
+- Real Input: Clicks, the paste and Enter are sent through Chrome itself (chrome.debugger), so the page receives real input. While a run is going, Chrome shows a "started debugging this browser" bar; it disappears when the run ends.
+- Property Lookup: Picks the Domain property if it is listed, otherwise the URL-prefix version (https, https www, http, http www).
+- Result per Domain: No issues detected / issues found (with issue types such as "Hacked: Content injection" and the review status) / No access (property not in this account).
+- Property Check: Confirms Search Console really switched to the chosen property, and only reads report text that appeared after the click, so the previous property's result is never reused.
+- Human-like Pacing: Random pauses between steps, a 6-12 s delay between domains and a longer 45-90 s break every 15 domains (all adjustable).
+- Rate-limit Safety: Stops by itself if Google shows an "unusual traffic" / "too many requests" type message or asks you to sign in.
+- Configurable Delay, Stop, Retry failed, results kept between sessions.
+- Copy results (tab-separated, for Sheets/Airtable) and Export CSV.
+Purpose: To check the security status of many Search Console properties in one run.

@@ -1,0 +1,111 @@
+:root {
+  --bg: #fff; --soft: #f8fafc; --soft-2: #f1f5f9; --line: #e2e8f0; --text: #0f172a; --muted: #64748b;
+  --primary: #1E2A4A; --primary-h: #141c33; --primary-soft: #edf0f6;
+  --ok: #15803d; --ok-bg: #dcfce7; --warn: #b45309; --warn-bg: #fef3c7; --bad: #b91c1c; --bad-bg: #fee2e2;
+  --info: #1d4ed8; --info-bg: #dbeafe;
+  --shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 12px rgba(15,23,42,.05);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 13px/1.5 Inter, "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 0 12px 24px; }
+header.top { display: flex; align-items: center; gap: 10px; padding: 14px 12px; margin: 0 -12px 14px; border-bottom: 1px solid var(--line); }
+.mark { width: 32px; height: 32px; flex: none; border-radius: 9px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px;
+  background: #1E2A4A; box-shadow: 0 3px 8px rgba(30,42,74,.25); }
+header.top h1 { font-size: 15px; font-weight: 650; margin: 0; }
+header.top p { margin: 0; color: var(--muted); font-size: 12px; }
+code { font: 11.5px "JetBrains Mono", Consolas, ui-monospace, monospace; background: var(--primary-soft); color: var(--primary-h); padding: 1px 5px; border-radius: 4px; }
+
+.card { background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.card-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 11px 14px; font: 650 13px Inter, "Segoe UI", system-ui, sans-serif; color: var(--text); background: #fff; border: 0; border-bottom: 1px solid var(--line); text-align: left; cursor: pointer; }
+.card-head:hover:not(.static) { background: var(--soft); }
+.card-head.static { cursor: default; }
+.at-title { display: inline-flex; gap: 8px; align-items: center; }
+.at-title svg { color: var(--primary); }
+.chev { color: var(--muted); transition: transform .15s; }
+.collapsed .card-head { border-bottom: 0; }
+.collapsed .chev { transform: rotate(-90deg); }
+.collapsed .card-body { display: none; }
+.card-body { padding: 4px 14px 14px; }
+.card-body.tight { padding-top: 0; }
+.muted { color: var(--muted); font-weight: 400; font-size: 12px; }
+#domainCount:not(:empty) { color: var(--primary-h); background: var(--primary-soft); padding: 1px 9px; border-radius: 999px; font-weight: 600; }
+
+label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin: 12px 0 5px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; color: var(--text); font-weight: 400; margin: 9px 0; line-height: 1.4; }
+label.check input { margin-top: 1px; width: 15px; height: 15px; accent-color: var(--primary); flex: none; }
+input[type=text], input[type=password], input[type=number], select, textarea {
+  width: 100%; padding: 8px 11px; font: inherit; color: var(--text); background: #fff;
+  border: 1px solid var(--line); border-radius: 8px; transition: border-color .15s, box-shadow .15s;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(30,42,74,.14); }
+textarea { resize: vertical; font-family: "JetBrains Mono", Consolas, ui-monospace, monospace; font-size: 12px; background: var(--soft); }
+textarea:focus { background: #fff; }
+button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.map-head { margin-top: 12px; } .map-head label { margin: 0; }
+.map-row { display: grid; grid-template-columns: 1fr 1fr 36px; gap: 6px; margin-bottom: 6px; }
+.icon-btn { border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 8px; cursor: pointer; transition: all .15s; }
+.icon-btn:hover { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+
+.btn { padding: 8px 14px; font: 500 13px Inter, "Segoe UI", system-ui, sans-serif; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--text); cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s; }
+.btn:hover:not(:disabled) { background: var(--soft); border-color: #cbd5e1; }
+.btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; box-shadow: 0 2px 8px rgba(30,42,74,.25); }
+.btn.primary:hover:not(:disabled) { background: var(--primary-h); border-color: var(--primary-h); }
+.btn.primary.soft { background: var(--primary-soft); color: var(--primary-h); border-color: #cbd3e1; box-shadow: none; }
+.btn.primary.soft:hover:not(:disabled) { background: #dfe4ee; }
+.btn.ghost { background: #fff; }
+.btn.small { padding: 5px 11px; font-size: 12px; margin-top: 2px; color: var(--primary); border-style: dashed; border-color: #cbd3e1; }
+#stopBtn:not(:disabled), #clearBtn { color: #dc2626; border-color: #fecaca; }
+#stopBtn:hover:not(:disabled), #clearBtn:hover:not(:disabled) { background: #fef2f2; border-color: #fca5a5; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 8px; }
+.actions .btn { padding: 10px 12px; }
+
+.msg { margin: 8px 0; font-size: 12px; color: var(--muted); padding: 7px 10px; border-radius: 8px; background: var(--soft); }
+.msg.err { color: var(--bad); background: #fef2f2; }
+.msg.good { color: var(--ok); background: #f0fdf4; }
+.msg:empty { display: none; }
+.hint { color: var(--muted); font-size: 11.5px; margin: 12px 0 0; line-height: 1.5; }
+.progress { height: 6px; background: var(--soft-2); border-radius: 999px; overflow: hidden; margin: 6px 0 14px; }
+.progress div { height: 100%; width: 0; border-radius: 999px; background: #1E2A4A; transition: width .25s; }
+
+.table-wrap { margin-top: 12px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { background: var(--soft); font-weight: 600; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+tbody tr:hover { background: var(--soft); }
+tr:last-child td { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+td.dom { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+td.dom a { color: var(--primary-h); text-decoration: none; font-weight: 500; } td.dom a:hover { text-decoration: underline; }
+.empty { margin: 0; padding: 18px; text-align: center; color: var(--muted); }
+.empty[hidden] { display: none; }
+
+.badge { display: inline-flex; align-items: center; gap: 5px; line-height: 1.5; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.b-pending { background: var(--soft-2); color: var(--muted); }
+.b-running { background: var(--info-bg); color: var(--info); }
+.b-done { background: var(--ok-bg); color: var(--ok); }
+.b-failed, .b-blocked { background: var(--bad-bg); color: var(--bad); }
+.b-warn { background: var(--warn-bg); color: var(--warn); }
+.b-pending::before, .b-running::before, .b-done::before, .b-failed::before, .b-blocked::before, .b-warn::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+.rank { display: inline-flex; align-items: center; font-size: 11.5px; line-height: 1.5; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-right: 2px; background: var(--soft-2); color: var(--text); }
+.rank.top { background: #1E2A4A; color: #fff; }
+.b-https { background: var(--ok-bg); color: var(--ok); margin-left: 6px; }
+.b-http { background: var(--bad-bg); color: var(--bad); margin-left: 6px; }
+.b-home { background: var(--primary-soft); color: var(--primary-h); }
+.b-path { background: var(--soft-2); color: var(--text); max-width: 130px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.rank, td .badge { vertical-align: middle; }
+
+/* GSC Security Checker additions */
+.b-clean { background: var(--ok-bg); color: var(--ok); }
+.b-issues { background: var(--bad-bg); color: var(--bad); }
+.b-noaccess { background: var(--warn-bg); color: var(--warn); }
+.b-clean::before, .b-issues::before, .b-noaccess::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+td.res { white-space: normal; min-width: 150px; }
+td.res .detail { display: block; color: var(--muted); font-size: 11.5px; margin-top: 3px; }
+td.prop { color: var(--muted); font: 11.5px "JetBrains Mono", Consolas, ui-monospace, monospace; }
+.pre { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.pre .btn { white-space: nowrap; }

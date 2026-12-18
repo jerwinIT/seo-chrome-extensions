@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GSC Security Issues Checker</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="top">
+    <div class="mark">SI</div>
+    <div>
+      <h1>GSC Security Issues Checker</h1>
+      <p>Bulk check the <code>Security issues</code> page in Search Console</p>
+    </div>
+  </header>
+
+  <!-- PRE-CONDITION -->
+  <section class="card">
+    <div class="card-head static"><span>Before you start</span><span id="preState" class="muted"></span></div>
+    <div class="card-body">
+      <p id="preMsg" class="msg" role="status"></p>
+      <div class="pre">
+        <span class="muted">The run uses the Search Console tab that is open in this window and switches properties with its dropdown. Leave that tab alone while it runs.</span>
+        <button type="button" class="btn ghost" id="openGscBtn">Open Security issues</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOMAINS -->
+  <section class="card">
+    <div class="card-head static"><span>Domains</span><span id="domainCount" class="muted"></span></div>
+    <div class="card-body">
+      <label for="domains">One domain per line</label>
+      <textarea id="domains" rows="6" spellcheck="false" placeholder="ontariofalconrycentre.com&#10;onthethirty.com&#10;pacificnorthwestmorganhorseshows.com"></textarea>
+      <label for="propMode">Property to look for</label>
+      <select id="propMode">
+        <option value="auto">Domain property, else URL-prefix (https / www / http)</option>
+        <option value="domain">Domain property only</option>
+      </select>
+      <div class="grid2">
+        <div><label for="minDelay">Min delay (sec)</label><input type="number" id="minDelay" min="1" max="60"></div>
+        <div><label for="maxDelay">Max delay (sec)</label><input type="number" id="maxDelay" min="1" max="60"></div>
+      </div>
+      <label for="breakEvery">Longer break every … domains (0 = never)</label>
+      <input type="number" id="breakEvery" min="0" max="500">
+      <div class="grid2">
+        <div><label for="breakMin">Break min (sec)</label><input type="number" id="breakMin" min="1" max="900"></div>
+        <div><label for="breakMax">Break max (sec)</label><input type="number" id="breakMax" min="1" max="900"></div>
+      </div>
+      <p class="hint">Each domain is picked like you would by hand: click the property dropdown, paste the domain into <em>Search property</em>, press Enter. Chrome shows a "started debugging this browser" bar during the run – that is this tool sending the clicks and keys; don't press Cancel on it. If Google shows a "too many requests" type warning, the run stops by itself.</p>
+    </div>
+  </section>
+
+  <!-- ACTIONS -->
+  <div class="actions">
+    <button type="button" class="btn primary" id="startBtn">Start</button>
+    <button type="button" class="btn" id="stopBtn" disabled>Stop</button>
+    <button type="button" class="btn" id="retryBtn">Retry failed</button>
+    <button type="button" class="btn" id="clearBtn">Clear results</button>
+  </div>
+  <p id="runMsg" class="msg" role="status"></p>
+  <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+
+  <!-- RESULTS -->
+  <section class="card">
+    <div class="card-head static">
+      <span>Results</span><span id="summary" class="muted"></span>
+    </div>
+    <div class="card-body tight">
+      <div class="btn-row">
+        <button type="button" class="btn ghost" id="copyBtn">Copy results</button>
+        <button type="button" class="btn ghost" id="csvBtn">Export CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Domain</th><th>Security issues</th><th>Property</th><th>Status</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="empty">No results yet. Paste domains above and press Start.</p>
+      </div>
+    </div>
+  </section>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

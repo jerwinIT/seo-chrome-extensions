@@ -1,6 +1,6 @@
 # SEO Chrome Extensions
 
-Five Chrome extensions I built to speed up day-to-day domain and SEO work: checking backlinks, researching domains in bulk, auditing registrar accounts, collecting Google Maps ratings and checking how many pages Google has indexed.
+Six Chrome extensions I built to speed up day-to-day domain and SEO work: checking backlinks, researching domains in bulk, auditing registrar accounts, collecting Google Maps ratings, checking how many pages Google has indexed and checking Search Console for security issues.
 
 They're plain JavaScript (Manifest V3) with no build step and no external libraries. Everything runs in the browser; the only outside service is Airtable, and only for the tools that sync with it.
 
@@ -31,6 +31,10 @@ Compares a master domain list (exported from Airtable) with the domain lists fro
 Reads the star rating and review count from a list of Google Maps links, with random delays, retries and pause/resume. Exports CSV files ready to import into Airtable.
 
 <img src="preview-images/portfolio/gmb-ratings-scraper.png" alt="GMB Ratings Scraper" width="440">
+
+## GSC Security Issues Checker
+
+Goes through a list of domains in Google Search Console and records what the **Security issues** report shows for each property: *No issues detected*, the issue types found (with review status), or *No access* when the property isn't in the signed-in account. It starts from an open Security issues tab and switches properties the way a person would, through the property dropdown with human-like pauses, then exports to CSV or the clipboard.
 
 ## Index Checker
 

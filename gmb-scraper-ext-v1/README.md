@@ -1,6 +1,6 @@
 # GMB Ratings Scraper (Chrome extension)
 
-Reads a list of Google Maps links, opens each one in a small worker window, reads the rating and review count from the page, and gives you a CSV to import into Airtable. No Google API key and no cost.
+Reads a list of Google Maps links, loads each one in a hidden background tab, reads the rating and review count from the page's data, and gives you a CSV to import into Airtable. No Google API key and no cost.
 
 Be aware: automated reading of Google Maps is against Google's terms of service. At a few hundred links with the built-in delays the practical risk is CAPTCHAs, not more, but it is your call. The page layout can also change at any time, which is why failures are reported instead of guessed.
 
@@ -33,8 +33,9 @@ After editing any file, click the reload arrow on the extension's card in `chrom
 ### 2. Run the extension
 
 1. Click **Upload CSV…** and pick the file, or paste its contents into the box and click **Load list**. Copy and paste straight from the Airtable grid also works.
-2. Click **Start**. A separate small Chrome window (the worker window) opens, and each link loads in it one at a time, with a random 3 to 7 second wait in between. Roughly 10 to 15 seconds per link, so 500 links takes about 1.5 to 2 hours.
-3. **Keep the worker window at least partly visible.** Google Maps only loads a listing while its window is actually being drawn on screen, so do not minimize it or cover it completely. Put it beside your other windows or on a second monitor. If it does get hidden, the extension pulls it to the front and continues. Closing the panel does not stop the run.
+2. Click **Start**. One background tab opens in a collapsed tab group called **GMB scraper** and each link loads in it one at a time, with a random 3 to 7 second wait in between. It never takes focus, so you can keep working in other tabs. Roughly 8 to 12 seconds per link, so 500 links takes about 1.5 hours.
+3. **Leave the "GMB scraper" tab alone.** It does not need to be visible: Google Maps does not draw a listing in a hidden tab, so the extension reads the listing's data (name, rating, review count, website, closed status) that Maps loads into the page anyway. If you close the tab, the next link opens a new one. Closing the panel does not stop the run. The only time the tab comes to the front is a CAPTCHA, which needs you.
+   - **Open Google Maps** (top of the panel) opens Maps in a normal tab, for example to sign in, accept Google's cookie page once, or check a listing by hand.
 4. **Pause** finishes the current link and waits. **Stop** drops the current link (it stays in the queue). **Resume** continues. Progress survives closing Chrome: reopen the panel and press Resume.
 5. When it finishes, click **Download results.csv** and, if there are any, **Download failures.csv**.
 
@@ -121,7 +122,7 @@ If a domain has several listings (rare), each gets its own line with the same Re
 | `Selector not found` on every row and Chrome is not in English | The aria-label patterns expect "stars" and "reviews". Set Chrome's language to English (Settings > Languages), or translate the two patterns in `content.js`. |
 | `Failed: consent page` | The cookie page was in a language the script does not recognise. Open any Google Maps link by hand once and answer the cookie prompt, then retry. Or add your language's button text to `CONSENT_REJECT` / `CONSENT_ACCEPT` in `content.js`. |
 | `Failed: redirect failed` | The short link is dead or mistyped. Open it by hand to confirm. |
-| `Failed: page timeout (worker window not visible)` | The worker window was minimized or fully covered, so Maps never drew the listing. Keep part of it visible and press **Retry failed**. |
+| `Failed: place data not found in page` | The page loaded but held no listing data (a removed listing or a changed page layout). Open the link with **Open Google Maps** to check it, then press **Retry failed**. |
 | `Failed: page timeout` or `Failed: place panel not found` on many rows | The page rendered too slowly. In Settings raise the timeout to 60 s. |
 | `Failed: page timeout (Cannot access contents of the page...)` | The link redirected to a regional Google domain (for example google.co.uk). Add that domain to `host_permissions` in `manifest.json`, e.g. `"https://www.google.co.uk/maps/*"`, and reload the extension. |
 | `Failed: link opened a results list, not one place` | The link is a search, not a single listing. Replace it with the listing's own share link. |

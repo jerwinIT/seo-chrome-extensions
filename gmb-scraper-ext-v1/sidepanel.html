@@ -33,6 +33,7 @@
   .counts .ok { background:var(--okbg); border-color:#bbf7d0; color:var(--ok); } .counts .ok b { color:var(--ok); }
   .counts .bad { background:var(--badbg); border-color:#fecaca; color:var(--bad); } .counts .bad b { color:var(--bad); }
   .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  #mapsBtn { margin-left:auto; font-size:12px; padding:5px 10px; }
   #runState { margin-top:8px; color:var(--primary-h); font-weight:500; }
   #banner { display:none; margin:8px 0; padding:10px 12px; border-radius:10px; border:1px solid #cbd3e1; background:var(--primary-soft); color:var(--primary-h); }
   #banner.captcha { display:block; border-color:#fecaca; background:#fef2f2; color:var(--bad); font-weight:600; }
@@ -53,7 +54,8 @@
 </style>
 </head>
 <body>
-  <h1>GMB Ratings Scraper</h1>
+  <h1>GMB Ratings Scraper <button id="mapsBtn" type="button" title="Open Google Maps in a new tab (to sign in, accept cookies or check a listing)">Open Google Maps</button></h1>
+  <p class="muted" style="margin:-6px 0 0">Runs in a hidden background tab (collapsed "GMB scraper" group) – you can keep working while it runs.</p>
 
   <h2>1. Load links</h2>
   <textarea id="paste" placeholder="Paste the CSV exported from Airtable here.&#10;Read ratings from links: Record ID, GMB Maps URL&#10;Find GMB by domain: Record ID, Domain"></textarea>

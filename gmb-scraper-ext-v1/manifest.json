@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Visits a list of Google Maps links, reads rating and review count, and exports a CSV for Airtable.",
   "minimum_chrome_version": "116",
-  "permissions": ["tabs", "scripting", "storage", "downloads", "alarms", "sidePanel"],
+  "permissions": ["tabs", "tabGroups", "scripting", "storage", "downloads", "alarms", "sidePanel"],
   "host_permissions": [
     "https://www.google.com/maps/*",
     "https://maps.google.com/*",

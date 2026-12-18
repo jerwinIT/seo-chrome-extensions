@@ -325,6 +325,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // ---- queue controls ----
+    $('mapsBtn').addEventListener('click', () => chrome.tabs.create({ url: 'https://www.google.com/maps?hl=en', active: true }));
     $('startBtn').addEventListener('click', () => send({ cmd: 'start' }));
     $('pauseBtn').addEventListener('click', () => send({ cmd: 'pause' }));
     $('stopBtn').addEventListener('click', () => send({ cmd: 'stop' }));

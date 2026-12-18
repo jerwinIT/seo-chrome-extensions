@@ -19,11 +19,10 @@ const DEFAULT_CONFIG = {
     maxRetries: 2,         // (panel) retries after the first attempt, then "failed"
     consentChoice: 'reject' // (panel) 'reject' or 'accept' on Google's cookie page
 };
-// Google Maps only renders the place panel while the tab is being painted, so
-// a background tab never loads it. Links therefore open in a separate small
-// "worker window" that has to stay at least partly visible on screen.
-const WORKER_WINDOW = { width: 900, height: 800 };
-const MAX_FOCUS_NUDGES = 2;    // times per link the worker window is pulled to the front if it is hidden
+// Google Maps does not draw a listing in a tab that is not on screen, but the
+// listing's data is in the page anyway. The extension reads that data from one
+// hidden background tab (collapsed "GMB scraper" tab group), so it never takes
+// focus or needs a visible window.
 const POLL_MS = 700;           // how often the worker tab is checked
 const MAX_CONSENT_CLICKS = 3;  // give up on a consent page after this many tries
 const STATE_KEY = 'gmbState';
@@ -80,52 +79,123 @@ async function askTab(tabId, message) {
     return chrome.tabs.sendMessage(tabId, message);
 }
 
+// --------------------------- reading Maps data ------------------------------
+
+/**
+ * Runs in the Maps page's own JavaScript world (world: 'MAIN').
+ * Google Maps puts the place data in the page as JSON (window.APP_INITIALIZATION_STATE)
+ * before it draws anything, so this works in a tab that is never shown on screen.
+ * Seen live: place record = array with [10] "0x…:0x…" id, [11] name, [4][7] rating,
+ * [4][8] review count, [7][0] website, [88][0] "CLOSED" when permanently closed.
+ */
+function pageMapsData() {
+    const st = window.APP_INITIALIZATION_STATE;
+    if (!st) return { ready: false, loadedAt: performance.timeOrigin };
+    const blobs = [];
+    (function walk(v) {
+        if (typeof v === 'string') { if (v.indexOf(")]}'") === 0) blobs.push(v); }
+        else if (v && typeof v === 'object') for (const k in v) walk(v[k]);
+    })(st);
+    const num = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
+    const places = [];
+    function find(v, depth) {
+        if (!Array.isArray(v) || depth > 14) return;
+        if (typeof v[10] === 'string' && /^0x[0-9a-f]+:0x[0-9a-f]+$/i.test(v[10]) && typeof v[11] === 'string') {
+            const r = Array.isArray(v[4]) ? v[4] : [];
+            const json = JSON.stringify(v);
+            const p = {
+                id: v[10], name: v[11], rating: num(r[7]), reviews: num(r[8]),
+                website: Array.isArray(v[7]) && typeof v[7][0] === 'string' ? v[7][0] : '',
+                // Seen live: permanently closed listings carry "CLOSED" at [88][0]
+                closed: (Array.isArray(v[88]) && v[88][0] === 'CLOSED') || /Permanently closed/i.test(json),
+                reviewsText: (json.match(/\d[\d,.]*\s+reviews?\b/i) || [''])[0],
+                depth
+            };
+            const old = places.find((x) => x.id === p.id); // ads repeat a listing with fewer fields
+            if (!old) places.push(p);
+            else for (const k of ['rating', 'reviews', 'website', 'reviewsText']) if (!old[k] && p[k]) old[k] = p[k];
+            return;
+        }
+        for (const c of v) find(c, depth + 1);
+    }
+    for (const b of blobs) { try { find(JSON.parse(b.slice(b.indexOf('\n') + 1)), 0); } catch (e) { /* not JSON */ } }
+    return { ready: true, loadedAt: performance.timeOrigin, url: location.href, places };
+}
+
+/** "0x89c259a9b3117469:0xd134e199a405a163" -> https://maps.google.com/?cid=15074921902713971043 */
+function cidLink(id) {
+    try { return `https://maps.google.com/?cid=${BigInt(String(id).split(':')[1]).toString()}`; } catch (e) { return ''; }
+}
+
+/** The one listing a place link points to (null when the page is a results list). */
+function pickPlace(data) {
+    const ps = data.places || [];
+    if (!ps.length) return null;
+    const byId = (id) => ps.find((x) => x.id.toLowerCase() === id.toLowerCase());
+    const m = data.url.match(/!1s(0x[0-9a-f]+:0x[0-9a-f]+)/i);
+    if (m && byId(m[1])) return byId(m[1]);
+    const cid = (data.url.match(/[?&]cid=(\d+)/) || [])[1];
+    if (cid) { const p = ps.find((x) => cidLink(x.id).endsWith('=' + cid)); if (p) return p; }
+    if (ps.length === 1 || /\/maps\/place\//.test(data.url)) return ps.slice().sort((a, b) => a.depth - b.depth)[0];
+    return null;
+}
+
+/** One listing -> the same result shape the old on-screen reader returned. */
+function placeResult(p, data) {
+    const base = { name: p.name, finalUrl: data.url, placeUrl: cidLink(p.id), website: p.website };
+    if (p.rating !== null && p.rating >= 1 && p.rating <= 5 && p.reviews > 0) {
+        return { ok: true, status: 'OK', rating: Math.round(p.rating * 10) / 10, reviews: p.reviews, ...base, note: p.closed ? 'permanently closed' : '' };
+    }
+    if (p.closed) return { ok: true, status: CLOSED_STATUS, rating: 0, reviews: 0, ...base, note: '' };
+    if (p.reviewsText && !/^0\s/.test(p.reviewsText)) {
+        // The listing mentions reviews but the rating field is missing: Google changed the data layout.
+        return { ok: false, status: 'Selector not found', ...base, note: `page data shows "${p.reviewsText}" but no rating field` };
+    }
+    return { ok: true, status: 'No reviews', rating: 0, reviews: 0, ...base, note: '' };
+}
+
 // --------------------------- scraping one link ------------------------------
 
 /**
- * Opens the link in a worker tab, waits for redirect + render, then asks
- * content.js `askType` (GMB_SCRAPE for a place link, GMB_DOMAIN_LOOK for a search).
- * Returns content.js's answer, a { ok: false, status } failure, or { aborted: true }.
+ * Loads the link in the hidden worker tab, waits for redirect + page data, then reads it.
+ * askType 'GMB_SCRAPE' (a place link) -> result for one listing.
+ * askType 'GMB_DOMAIN_LOOK' (a search) -> { kind: 'place' | 'feed' | 'none', ... }.
+ * Returns a { ok: false, status } failure or { aborted: true } otherwise.
  */
 async function scrapeRow(url, cfg, askType = 'GMB_SCRAPE') {
-    let tab = null;
     let lastUrl = url;
     let inCaptcha = false;
     try {
-        const windowId = await ensureWorkerWindow();
-        tab = await chrome.tabs.create({ windowId, url, active: true });
-        workerTabId = tab.id;
-        await chrome.storage.local.set({ gmbWorkerTab: tab.id });
+        const tabId = await ensureWorkerTab();
+        const navAt = Date.now();
+        await chrome.tabs.update(tabId, { url }); // stays in the background, never focused
 
-        let deadline = Date.now() + cfg.pageTimeoutSec * 1000;
+        let deadline = navAt + cfg.pageTimeoutSec * 1000;
         let consentClicks = 0;
-        let focusNudges = 0;
         let lastError = '';
+        let emptySince = 0;
 
         while (true) {
             if (abort) return { aborted: true };
             await sleep(POLL_MS);
 
             let t;
-            try { t = await chrome.tabs.get(tab.id); }
-            catch (e) { tab = null; return { ok: false, status: 'Failed: worker tab was closed' }; }
+            try { t = await chrome.tabs.get(tabId); }
+            catch (e) { return { ok: false, status: 'Failed: worker tab was closed' }; }
             const u = t.url || t.pendingUrl || '';
             if (u) lastUrl = u;
 
-            // ---- CAPTCHA: pause everything until the user solves it ----
+            // ---- CAPTCHA: the only time the tab is brought to the front ----
             if (isCaptchaUrl(u)) {
                 if (!inCaptcha) {
                     inCaptcha = true;
                     await updateState((st) => {
                         st.run = 'captcha';
-                        st.message = 'Google is asking for a CAPTCHA. Solve it in the tab that just opened; the queue continues by itself.';
+                        st.message = 'Google is asking for a CAPTCHA. Solve it in the "GMB scraper" tab that just opened; the queue continues by itself.';
                     });
                     chrome.action.setBadgeText({ text: '!' });
                     chrome.action.setBadgeBackgroundColor({ color: '#d93025' });
-                    try {
-                        await chrome.tabs.update(tab.id, { active: true });
-                        await chrome.windows.update(t.windowId, { focused: true });
-                    } catch (e) { /* window may be gone */ }
+                    await showWorkerTab(t);
                 }
                 deadline = Date.now() + cfg.pageTimeoutSec * 1000; // the clock does not run while waiting
                 continue;
@@ -146,36 +216,44 @@ async function scrapeRow(url, cfg, askType = 'GMB_SCRAPE') {
             if (isConsentUrl(u)) {
                 if (consentClicks >= MAX_CONSENT_CLICKS) return { ok: false, status: 'Failed: consent page', finalUrl: lastUrl };
                 consentClicks++;
-                try { await askTab(tab.id, { type: 'GMB_CONSENT', choice: cfg.consentChoice }); }
+                try { await askTab(tabId, { type: 'GMB_CONSENT', choice: cfg.consentChoice }); }
                 catch (e) { lastError = String(e.message || e).slice(0, 80); }
                 await sleep(1500);
                 continue;
             }
 
-            // ---- Google Maps page: scrape ----
+            // ---- Google Maps page: read its data ----
             if (isMapsUrl(u)) {
-                let res;
+                let data;
                 try {
-                    res = await askTab(tab.id, { type: askType, timeoutMs: Math.max(3000, deadline - Date.now() - 1000) });
-                } catch (e) {
-                    // Page navigated mid-scrape, or no host permission for this Google domain.
-                    lastError = String(e.message || e).slice(0, 80);
-                    continue;
-                }
-                if (!res) { lastError = 'no answer from page'; continue; }
-                if (res.captcha) { continue; } // in-page captcha; URL check above handles the /sorry/ page
-                if (res.hidden) {
-                    // The page is not being painted (window minimized or fully covered), so Maps will not render.
-                    lastError = 'worker window not visible';
-                    if (focusNudges < MAX_FOCUS_NUDGES) {
-                        focusNudges++;
-                        try { await chrome.windows.update(t.windowId, { state: 'normal', focused: true }); } catch (e) { /* gone */ }
-                        await updateState((st) => { st.message = 'Keep the small worker window visible: do not minimize it or cover it completely.'; });
+                    const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: pageMapsData });
+                    data = r && r.result;
+                } catch (e) { lastError = String(e.message || e).slice(0, 80); continue; }
+                // Not loaded yet, or still the page from before this link
+                if (!data || !data.ready || data.loadedAt < navAt - 1000) { lastError = 'page still loading'; continue; }
+
+                if (askType === 'GMB_SCRAPE') {
+                    const p = pickPlace(data);
+                    if (p) return placeResult(p, data);
+                } else {
+                    const p = /\/maps\/place\//.test(data.url) ? pickPlace(data) : null;
+                    if (p) return { kind: 'place', ...placeResult(p, data) };
+                    if (data.places.length) {
+                        return {
+                            kind: 'feed', finalUrl: data.url,
+                            cards: data.places.map((x) => ({ url: cidLink(x.id), name: x.name, website: x.website, result: placeResult(x, data) }))
+                        };
                     }
-                    continue;
                 }
-                try { const now = await chrome.tabs.get(tab.id); res.finalUrl = now.url || res.finalUrl; } catch (e) { /* keep */ }
-                return res;
+                // Page loaded but no listing in it (yet). Give it a few seconds before concluding.
+                if (!emptySince) emptySince = Date.now();
+                if (Date.now() - emptySince > 5000) {
+                    if (askType === 'GMB_DOMAIN_LOOK') return { kind: 'none' };
+                    if (data.places.length) return { ok: false, status: 'Failed: link opened a results list, not one place', finalUrl: data.url };
+                    return { ok: false, status: 'Failed: place data not found in page', finalUrl: data.url };
+                }
+                lastError = 'no place data yet';
+                continue;
             }
             // Anything else (still on the short link, error page): keep waiting until the deadline.
         }
@@ -183,9 +261,6 @@ async function scrapeRow(url, cfg, askType = 'GMB_SCRAPE') {
         return { ok: false, status: `Failed: ${String(e.message || e).slice(0, 100)}`, finalUrl: lastUrl };
     } finally {
         if (inCaptcha) chrome.action.setBadgeText({ text: '' });
-        if (tab) { try { await chrome.tabs.remove(tab.id); } catch (e) { /* already closed */ } }
-        workerTabId = null;
-        await chrome.storage.local.remove('gmbWorkerTab');
     }
 }
 
@@ -213,7 +288,7 @@ function placeLinkFromUrl(url) {
 /** One listing whose website matched -> a result line. Closed + no rating = "Closed domain" (0 / 0). */
 function toMatch(res) {
     return {
-        url: placeLinkFromUrl(res.finalUrl),
+        url: res.placeUrl || placeLinkFromUrl(res.finalUrl),
         status: res.status,
         rating: res.status === 'OK' ? res.rating : 0,
         reviews: res.status === 'OK' ? res.reviews : 0,
@@ -287,6 +362,8 @@ async function searchForDomain(query, domain, cfg) {
     const matches = [];
     for (const c of candidates) {
         if (abort) return { aborted: true };
+        // The results list already holds each listing's rating and website: no need to open it.
+        if (c.result && c.result.ok) { if (normDomain(c.result.website) === domain) matches.push(toMatch(c.result)); continue; }
         await sleep(1500 + Math.random() * 1500);
         const res = await scrapeRow(c.url, cfg, 'GMB_DOMAIN_LOOK');
         if (res.aborted) return res;
@@ -380,24 +457,53 @@ async function pump() {
 
 // ------------------------------ commands ------------------------------------
 
-/** The worker window holds one blank tab (keeps it open) plus the link being scraped. */
-async function ensureWorkerWindow() {
-    const stored = (await chrome.storage.local.get('gmbWorkerWin')).gmbWorkerWin;
+/**
+ * One background tab does all the work. It sits in a collapsed tab group called
+ * "GMB scraper" in the window you were last using, so it never takes focus and
+ * stays out of the way. It is reused for every link and closed when the run ends.
+ */
+async function ensureWorkerTab() {
+    const stored = (await chrome.storage.local.get('gmbWorkerTab')).gmbWorkerTab;
     if (stored) {
-        try { await chrome.windows.get(stored); return stored; } catch (e) { /* user closed it */ }
+        try { await chrome.tabs.get(stored); workerTabId = stored; return stored; } catch (e) { /* user closed it */ }
     }
-    const win = await chrome.windows.create({ url: 'about:blank', type: 'normal', focused: false, ...WORKER_WINDOW });
-    await chrome.storage.local.set({ gmbWorkerWin: win.id });
-    return win.id;
+    let tab;
+    const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+    if (win) {
+        tab = await chrome.tabs.create({ windowId: win.id, url: 'about:blank', active: false });
+        try {
+            const groupId = await chrome.tabs.group({ tabIds: tab.id, createProperties: { windowId: win.id } });
+            await chrome.tabGroups.update(groupId, { title: 'GMB scraper', color: 'grey', collapsed: true });
+        } catch (e) { /* tab groups not available: it stays a normal background tab */ }
+    } else {
+        // No browser window open at all: use a minimized one
+        const w = await chrome.windows.create({ url: 'about:blank', state: 'minimized', focused: false });
+        tab = w.tabs[0];
+    }
+    // Keep Chrome's Memory Saver from unloading it between links
+    try { await chrome.tabs.update(tab.id, { autoDiscardable: false, muted: true }); } catch (e) { /* older Chrome */ }
+    workerTabId = tab.id;
+    await chrome.storage.local.set({ gmbWorkerTab: tab.id });
+    return tab.id;
 }
 
-async function closeWorkerTab(alsoWindow = false) {
+/** Bring the worker tab forward (only for a CAPTCHA, which needs you). */
+async function showWorkerTab(t) {
+    try {
+        if (t.groupId !== undefined && t.groupId !== -1) await chrome.tabGroups.update(t.groupId, { collapsed: false });
+        await chrome.tabs.update(t.id, { active: true });
+        await chrome.windows.update(t.windowId, { focused: true, state: 'normal' });
+    } catch (e) { /* window may be gone */ }
+}
+
+async function closeWorkerTab() {
     const got = await chrome.storage.local.get(['gmbWorkerTab', 'gmbWorkerWin']);
     for (const id of [workerTabId, got.gmbWorkerTab]) {
         if (id) { try { await chrome.tabs.remove(id); } catch (e) { /* gone */ } }
     }
+    workerTabId = null;
     await chrome.storage.local.remove('gmbWorkerTab');
-    if (alsoWindow && got.gmbWorkerWin) {
+    if (got.gmbWorkerWin) { // separate worker window from the earlier version
         try { await chrome.windows.remove(got.gmbWorkerWin); } catch (e) { /* gone */ }
         await chrome.storage.local.remove('gmbWorkerWin');
     }

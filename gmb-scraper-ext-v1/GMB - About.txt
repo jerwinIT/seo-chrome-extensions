@@ -10,3 +10,5 @@ Features:
 - Rating Extraction: Retrieves the business's available Google rating.
 - Review Extraction: Retrieves the total number of customer reviews when available.
 - Google Maps URL Extraction: Collects the Google Maps URL of each matched business profile for quick access.
+- Background Run: Works in one hidden background tab (collapsed "GMB scraper" tab group) and reads the listing data Google Maps loads into the page, so it never opens windows or takes focus while you work.
+- Open Google Maps: A button in the panel opens Google Maps in a normal tab (to sign in, accept cookies or check a listing).

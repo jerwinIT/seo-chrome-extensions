@@ -55,7 +55,7 @@
 </head>
 <body>
   <h1>GMB Ratings Scraper <button id="mapsBtn" type="button" title="Open Google Maps in a new tab (to sign in, accept cookies or check a listing)">Open Google Maps</button></h1>
-  <p class="muted" style="margin:-6px 0 0">Runs in a hidden background tab (collapsed "GMB scraper" group) – you can keep working while it runs.</p>
+  <p class="muted" style="margin:-6px 0 0">Runs in hidden background tabs (collapsed "GMB scraper" group, 1–5 tabs, see Settings) – you can keep working while it runs.</p>
 
   <h2>1. Load links</h2>
   <textarea id="paste" placeholder="Paste the CSV exported from Airtable here.&#10;Read ratings from links: Record ID, GMB Maps URL&#10;Find GMB by domain: Record ID, Domain"></textarea>
@@ -93,12 +93,16 @@
   <details>
     <summary>Settings</summary>
     <div class="settings" style="margin-top:8px">
+      <label for="tabCount" title="Each tab works through its own share of the list at the same time. More tabs = faster, but Google shows CAPTCHAs sooner.">Parallel tabs (1–5)</label>
+      <select id="tabCount"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
       <label for="minDelaySec">Min delay between links (s)</label><input type="number" id="minDelaySec" min="0" step="1">
       <label for="maxDelaySec">Max delay between links (s)</label><input type="number" id="maxDelaySec" min="0" step="1">
       <label for="pageTimeoutSec">Timeout per link (s)</label><input type="number" id="pageTimeoutSec" min="10" step="5">
       <label for="maxRetries">Retries for a failed link</label><input type="number" id="maxRetries" min="0" max="5" step="1">
       <label for="consentChoice">Cookie page</label>
-      <select id="consentChoice"><option value="reject">Reject</option><option value="accept">Accept</option></select>    </div>
+      <select id="consentChoice"><option value="reject">Reject</option><option value="accept">Accept</option></select>
+    </div>
+    <p class="muted" style="margin:8px 0 0;font-size:11.5px">Parallel tabs: a change applies the next time you press Start or Resume. Delays count per tab, so 5 tabs send about 5× as many lookups; if CAPTCHAs start, go back to 1–2 tabs or raise the delays.</p>
   </details>
 
   <h2>Latest</h2>

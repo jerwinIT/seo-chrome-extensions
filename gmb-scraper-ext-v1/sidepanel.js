@@ -145,16 +145,19 @@ function rowStatusText(r) {
  * "No GMB found", failed and unchecked domains get one line with blank link / rating / reviews.
  */
 function domainLines(r, withNote) {
+    // Rootsearch / Namesearch: 'Yes' / 'No' once the domain is checked, blank while failed or unchecked.
+    const root = isDone(r) ? (r.rootFound || '') : '';
+    const byName = isDone(r) ? (r.nameFound || '') : '';
     const base = (url, rating, reviews, status, name, note) =>
-        withNote ? [r.id, r.url, url, rating, reviews, status, r.checkedAt, name, note]
-                 : [r.id, r.url, url, rating, reviews, status, r.checkedAt, name];
+        withNote ? [r.id, r.url, url, rating, reviews, status, root, byName, r.checkedAt, name, note]
+                 : [r.id, r.url, url, rating, reviews, status, root, byName, r.checkedAt, name];
     if (r.status === 'Found' && r.matches && r.matches.length) {
         const multi = r.matches.length > 1 ? `${r.matches.length} listings use this domain` : '';
         return r.matches.map((m) => base(m.url, fmtRating(m.rating), fmtCount(m.reviews), m.status, m.name, [m.note, multi].filter(Boolean).join('; ')));
     }
     return [base('', '', '', rowStatusText(r), r.name || '', r.note || '')];
 }
-const DOMAIN_HEADER = ['Record ID', 'Domain', 'GMB Maps URL', 'GMB Ratings', 'GMB Reviews', 'GMB Status', 'GMB Last Checked', 'Resolved Place Name'];
+const DOMAIN_HEADER = ['Record ID', 'Domain', 'GMB Maps URL', 'GMB Ratings', 'GMB Reviews', 'GMB Status', 'GMB (Rootsearch)', 'GMB (Namesearch)', 'GMB Last Checked', 'Resolved Place Name'];
 
 /** Main file: only finished rows (OK / No reviews / Closed domain). Dot decimal, no thousands separators. */
 function buildResultsCsv(rows) {
@@ -254,7 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('dlAll').disabled = c.total === 0;
 
         // Settings (do not overwrite the field being edited)
-        for (const key of ['minDelaySec', 'maxDelaySec', 'pageTimeoutSec', 'maxRetries', 'consentChoice']) {
+        for (const key of ['tabCount', 'minDelaySec', 'maxDelaySec', 'pageTimeoutSec', 'maxRetries', 'consentChoice']) {
             if (document.activeElement !== $(key) && state.config[key] !== undefined) $(key).value = state.config[key];
         }
 
@@ -268,6 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
             let cells;
             if (r.kind === 'domain') {
                 const m = r.status === 'Found' && r.matches && r.matches[0];
+                const searches = done && r.rootFound ? ` · Root: ${r.rootFound}, Name: ${r.nameFound}` : '';
                 cells = [
                     m ? `${m.name} (${r.url})` : r.url,
                     m ? fmtRating(m.rating) : '',
@@ -276,6 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         : m ? (r.matches.length > 1 ? `${m.status} (+${r.matches.length - 1} more)` : m.status)
                         : (r.statusText || r.status)
                 ];
+                cells[3] += searches;
             } else {
                 cells = [
                     r.name || r.url,
@@ -341,6 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (Number.isFinite(v) && v >= 0) send({ cmd: 'config', config: { [key]: v } });
         });
     }
+    $('tabCount').addEventListener('change', () => send({ cmd: 'config', config: { tabCount: Number($('tabCount').value) } }));
     $('consentChoice').addEventListener('change', () => send({ cmd: 'config', config: { consentChoice: $('consentChoice').value } }));
 
     // ---- downloads ----

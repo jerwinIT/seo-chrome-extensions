@@ -33,8 +33,9 @@ After editing any file, click the reload arrow on the extension's card in `chrom
 ### 2. Run the extension
 
 1. Click **Upload CSV…** and pick the file, or paste its contents into the box and click **Load list**. Copy and paste straight from the Airtable grid also works.
-2. Click **Start**. One background tab opens in a collapsed tab group called **GMB scraper** and each link loads in it one at a time, with a random 3 to 7 second wait in between. It never takes focus, so you can keep working in other tabs. Roughly 8 to 12 seconds per link, so 500 links takes about 1.5 hours.
-3. **Leave the "GMB scraper" tab alone.** It does not need to be visible: Google Maps does not draw a listing in a hidden tab, so the extension reads the listing's data (name, rating, review count, website, closed status) that Maps loads into the page anyway. If you close the tab, the next link opens a new one. Closing the panel does not stop the run. The only time the tab comes to the front is a CAPTCHA, which needs you.
+2. Click **Start**. One background tab opens in a collapsed tab group called **GMB scraper** and each link loads in it one at a time, with a random 3 to 7 second wait in between. It never takes focus, so you can keep working in other tabs. Roughly 8 to 12 seconds per link, so 500 links takes about 1.5 hours with one tab.
+   - **Faster: parallel tabs.** Under **Settings > Parallel tabs** pick 2 to 5. Each tab takes the next link from the same list at the same time, so 5 tabs finish roughly 5 times faster. The tabs start a moment apart, share the same collapsed group, and a link that appears twice is only visited once. The delays count per tab, so more tabs means more traffic to Google and CAPTCHAs sooner: start with 2 or 3. A change applies the next time you press Start or Resume.
+3. **Leave the "GMB scraper" tab alone.** It does not need to be visible: Google Maps does not draw a listing in a hidden tab, so the extension reads the listing's data (name, rating, review count, website, closed status) that Maps loads into the page anyway. If you close the tab, the next link opens a new one. Closing the panel does not stop the run. The only time a tab comes to the front is a CAPTCHA, which needs you. With several tabs, only one CAPTCHA is shown at a time and the other tabs pause; once you solve it they reload their link and carry on.
    - **Open Google Maps** (top of the panel) opens Maps in a normal tab, for example to sign in, accept Google's cookie page once, or check a listing by hand.
 4. **Pause** finishes the current link and waits. **Stop** drops the current link (it stays in the queue). **Resume** continues. Progress survives closing Chrome: reopen the panel and press Resume.
 5. When it finishes, click **Download results.csv** and, if there are any, **Download failures.csv**.
@@ -85,13 +86,15 @@ The same extension can start from website domains instead of Maps links.
 
 **What it does for each domain:**
 
-1. Searches Google Maps for the full domain (`elmntlounge.com`). If no listing with that exact website turns up (nothing found, one listing with a different website, or a list without it), searches again by the name part of the domain (`elmntlounge`; hyphens become spaces, so `best-plumber.com` searches `best plumber`). The `Debug Note` says "found by name search" when the second search found it.
+1. Runs two Google Maps searches for every domain: the **Rootsearch** for the full domain (`elmntlounge.com`), and the **Namesearch** for the name part of the domain (`elmntlounge`; hyphens become spaces, so `best-plumber.com` searches `best plumber`). Listings found by either search are combined, and the `GMB (Rootsearch)` and `GMB (Namesearch)` columns say `Yes` or `No` for whether the GMB turned up in each one. A domain with no separate name part gets the same answer in both columns.
 2. In each search: if Google opens one listing, reads that listing's **Website**. If Google shows a results list, reads the Website button on each result (the first ones, after scrolling the list twice) and opens every result whose website matches (up to 5).
 3. A listing counts only if its website is **exactly** your domain. Ignored: `http`/`https`, `www.`, capital letters, and anything after the domain (`/menu`, `?utm=...`). Not ignored: a different subdomain (`shop.joespizza.com`) or ending (`joespizza.co.uk`). A matching business name with a different website, or no website, is not a match.
 
 **Output** (results, all, failures files, one line per listing found):
 
-`Record ID, Domain, GMB Maps URL, GMB Ratings, GMB Reviews, GMB Status, GMB Last Checked, Resolved Place Name`
+`Record ID, Domain, GMB Maps URL, GMB Ratings, GMB Reviews, GMB Status, GMB (Rootsearch), GMB (Namesearch), GMB Last Checked, Resolved Place Name`
+
+`GMB (Rootsearch)` / `GMB (Namesearch)` are `Yes` or `No` for every checked domain, including `No GMB found` rows (`No` / `No`). They are blank only for failed or unchecked domains.
 
 | GMB Status | GMB Maps URL | Ratings / Reviews |
 |---|---|---|
@@ -108,7 +111,7 @@ If a domain has several listings (rare), each gets its own line with the same Re
 
 **Limits:**
 
-- About 20 to 40 seconds per domain (one search plus each matching listing), 15 to 25 seconds more when the name search is needed.
+- About 35 to 65 seconds per domain (both searches plus each matching listing). Use parallel tabs to speed this up.
 - Results lists follow the map area Google picks, usually near your location. For a chain with many branches, only branches in that area are found.
 - A business whose Google profile has no website, or a different one, comes back `No GMB found` even if it has a profile.
 
@@ -131,9 +134,9 @@ If a domain has several listings (rare), each gets its own line with the same Re
 
 ## Settings
 
-In the panel under **Settings**: delays, timeout per link, number of retries, and cookie choice. Deeper settings (selectors and text patterns) are in the `CONFIG` block at the top of `content.js`; queue internals at the top of `background.js`.
+In the panel under **Settings**: parallel tabs (1 to 5), delays, timeout per link, number of retries, and cookie choice. Deeper settings (selectors and text patterns) are in the `CONFIG` block at the top of `content.js`; queue internals at the top of `background.js`.
 
-The queue runs one link at a time on purpose. Parallel tabs trigger CAPTCHAs much sooner.
+The default is one tab on purpose: parallel tabs trigger CAPTCHAs much sooner. Use 2 to 5 tabs when speed matters more, and go back to 1 if CAPTCHAs keep coming.
 
 ## No-code fallback
 

@@ -17,12 +17,16 @@ const DEFAULT_CONFIG = {
     maxDelaySec: 7,        // (panel) upper bound
     pageTimeoutSec: 40,    // (panel) max time per link: redirect + render + scrape
     maxRetries: 2,         // (panel) retries after the first attempt, then "failed"
-    consentChoice: 'reject' // (panel) 'reject' or 'accept' on Google's cookie page
+    consentChoice: 'reject', // (panel) 'reject' or 'accept' on Google's cookie page
+    tabCount: 1            // (panel) parallel worker tabs, 1 to MAX_TABS
 };
 // Google Maps does not draw a listing in a tab that is not on screen, but the
-// listing's data is in the page anyway. The extension reads that data from one
-// hidden background tab (collapsed "GMB scraper" tab group), so it never takes
-// focus or needs a visible window.
+// listing's data is in the page anyway. The extension reads that data from
+// hidden background tabs (collapsed "GMB scraper" tab group), so it never takes
+// focus or needs a visible window. With tabCount > 1 each tab is a worker that
+// takes the next unclaimed row from the shared queue ("swarm" mode).
+const MAX_TABS = 5;
+const WORKER_STAGGER_MS = 1500; // gap between worker starts so tabs do not all hit Google at once
 const POLL_MS = 700;           // how often the worker tab is checked
 const MAX_CONSENT_CLICKS = 3;  // give up on a consent page after this many tries
 const STATE_KEY = 'gmbState';
@@ -34,9 +38,14 @@ const CLOSED_STATUS = 'Closed domain'; // must match content.js and sidepanel.js
 const DONE_STATUSES = ['OK', 'No reviews', CLOSED_STATUS, 'Found', 'No GMB found'];
 const MAX_DOMAIN_CANDIDATES = 5; // listings opened per domain when Google shows a results list
 
-let pumping = false;      // a queue loop is alive in this worker instance
-let abort = false;        // Stop was pressed: drop the current row immediately
-let workerTabId = null;   // tab currently being scraped
+let pumping = false;      // the worker pool is alive in this service-worker instance
+let abort = false;        // Stop was pressed: drop the rows in progress immediately
+const workerTabIds = {};  // slot -> tab id of each worker tab
+const inFlight = new Map(); // row n -> "kind|url" of rows a worker tab is busy with
+const captchaSlots = new Set(); // worker slots whose tab is on a CAPTCHA page
+let captchaOwner = null;  // the one slot whose CAPTCHA tab is shown to you
+const tabKey = (slot) => `gmbWorkerTab_${slot}`;
+const clampTabs = (n) => Math.min(MAX_TABS, Math.max(1, Math.round(Number(n)) || 1));
 
 // ------------------------------ state store ---------------------------------
 
@@ -162,12 +171,23 @@ function placeResult(p, data) {
  * askType 'GMB_DOMAIN_LOOK' (a search) -> { kind: 'place' | 'feed' | 'none', ... }.
  * Returns a { ok: false, status } failure or { aborted: true } otherwise.
  */
-async function scrapeRow(url, cfg, askType = 'GMB_SCRAPE') {
+async function scrapeRow(url, cfg, askType = 'GMB_SCRAPE', slot = 0) {
     let lastUrl = url;
     let inCaptcha = false;
+    let waitedBehind = false; // this tab hit a CAPTCHA while another tab's was being shown
+    let recheckAt = 0;
+    const leaveCaptcha = async () => {
+        inCaptcha = false;
+        captchaSlots.delete(slot);
+        if (captchaOwner === slot) captchaOwner = null;
+        if (!captchaSlots.size) {
+            chrome.action.setBadgeText({ text: '' });
+            await updateState((st) => { if (st.run === 'captcha') { st.run = 'running'; st.message = ''; } });
+        }
+    };
     try {
-        const tabId = await ensureWorkerTab();
-        const navAt = Date.now();
+        const tabId = await ensureWorkerTab(slot);
+        let navAt = Date.now();
         await chrome.tabs.update(tabId, { url }); // stays in the background, never focused
 
         let deadline = navAt + cfg.pageTimeoutSec * 1000;
@@ -185,26 +205,39 @@ async function scrapeRow(url, cfg, askType = 'GMB_SCRAPE') {
             const u = t.url || t.pendingUrl || '';
             if (u) lastUrl = u;
 
-            // ---- CAPTCHA: the only time the tab is brought to the front ----
+            // ---- CAPTCHA: the only time a tab is brought to the front ----
+            // With several tabs only one CAPTCHA is shown at a time. The other tabs
+            // wait, then reload their link once you have solved the shown one.
             if (isCaptchaUrl(u)) {
                 if (!inCaptcha) {
                     inCaptcha = true;
+                    captchaSlots.add(slot);
                     await updateState((st) => {
                         st.run = 'captcha';
                         st.message = 'Google is asking for a CAPTCHA. Solve it in the "GMB scraper" tab that just opened; the queue continues by itself.';
                     });
                     chrome.action.setBadgeText({ text: '!' });
                     chrome.action.setBadgeBackgroundColor({ color: '#d93025' });
-                    await showWorkerTab(t);
                 }
                 deadline = Date.now() + cfg.pageTimeoutSec * 1000; // the clock does not run while waiting
+                if (Date.now() < recheckAt) continue; // reload in progress, give it a moment
+                if (captchaOwner === null) {
+                    if (waitedBehind) {
+                        // Another tab's CAPTCHA was just solved: try this link again before asking you.
+                        waitedBehind = false;
+                        navAt = Date.now();
+                        recheckAt = navAt + 3000;
+                        await chrome.tabs.update(tabId, { url });
+                        continue;
+                    }
+                    captchaOwner = slot;
+                    await showWorkerTab(t);
+                } else if (captchaOwner !== slot) {
+                    waitedBehind = true;
+                }
                 continue;
             }
-            if (inCaptcha) {
-                inCaptcha = false;
-                chrome.action.setBadgeText({ text: '' });
-                await updateState((st) => { if (st.run === 'captcha') { st.run = 'running'; st.message = ''; } });
-            }
+            if (inCaptcha) await leaveCaptcha();
 
             if (Date.now() > deadline) {
                 if (isShortUrl(u) || !u) return { ok: false, status: 'Failed: redirect failed', finalUrl: lastUrl };
@@ -260,7 +293,11 @@ async function scrapeRow(url, cfg, askType = 'GMB_SCRAPE') {
     } catch (e) {
         return { ok: false, status: `Failed: ${String(e.message || e).slice(0, 100)}`, finalUrl: lastUrl };
     } finally {
-        if (inCaptcha) chrome.action.setBadgeText({ text: '' });
+        if (inCaptcha) {
+            captchaSlots.delete(slot);
+            if (captchaOwner === slot) captchaOwner = null;
+            if (!captchaSlots.size) chrome.action.setBadgeText({ text: '' });
+        }
     }
 }
 
@@ -312,33 +349,47 @@ function domainToName(domain) {
 const SECOND_LEVEL_ENDINGS = ['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'or', 'ne', 'go'];
 
 /**
- * Search 1: the full domain. Search 2 (only if search 1 found no listing with this website):
- * the name part of the domain. Either way a listing counts only if its website is exactly the domain.
- * Returns { ok: true, status: 'Found' | 'No GMB found', matches: [...] } or a failure / abort.
+ * Rootsearch: the full domain. Namesearch: the name part of the domain. Both always run,
+ * so each row says whether its GMB turned up in each one (rootFound / nameFound, 'Yes' or 'No').
+ * Either way a listing counts only if its website is exactly the domain.
+ * Returns { ok: true, status: 'Found' | 'No GMB found', matches: [...], rootFound, nameFound }
+ * or a failure / abort (a failure in either search fails the row, so it is retried).
  */
-async function scrapeDomainRow(domain, cfg) {
-    const first = await searchForDomain(domain, domain, cfg);
-    if (first.aborted || !first.ok || first.status === 'Found') return first;
+async function scrapeDomainRow(domain, cfg, slot = 0) {
+    const first = await searchForDomain(domain, domain, cfg, slot);
+    if (first.aborted || !first.ok) return first;
+    const rootFound = first.status === 'Found' ? 'Yes' : 'No';
 
     const name = domainToName(domain);
-    if (!name || name === domain) return first;
+    if (!name || name === domain) {
+        // No separate name to search: the name search would be the same query.
+        return { ...first, rootFound, nameFound: rootFound };
+    }
     if (abort) return { aborted: true };
     await sleep(1500 + Math.random() * 1500);
 
-    const second = await searchForDomain(name, domain, cfg);
+    const second = await searchForDomain(name, domain, cfg, slot);
     if (second.aborted || !second.ok) return second;
-    const note = `search "${domain}": ${first.note || 'no match'} | search "${name}": ${second.note || (second.status === 'Found' ? 'found' : 'no match')}`;
-    if (second.status === 'Found') {
-        const how = `found by name search "${name}"`;
-        return { ...second, note: how, matches: second.matches.map((m) => ({ ...m, note: [m.note, how].filter(Boolean).join('; ') })) };
+    const nameFound = second.status === 'Found' ? 'Yes' : 'No';
+
+    if (rootFound === 'No' && nameFound === 'No') {
+        const note = `search "${domain}": ${first.note || 'no match'} | search "${name}": ${second.note || 'no match'}`;
+        return { ...second, note, rootFound, nameFound };
     }
-    return { ...second, note };
+    // Merge the listings both searches found, one line per listing.
+    const how = rootFound === 'Yes' && nameFound === 'Yes' ? 'found by both searches'
+        : rootFound === 'Yes' ? `found by domain search only` : `found by name search "${name}" only`;
+    const seen = new Set();
+    const matches = [...(first.matches || []), ...(second.matches || [])]
+        .filter((m) => !seen.has(m.url) && seen.add(m.url))
+        .map((m) => ({ ...m, note: [m.note, how].filter(Boolean).join('; ') }));
+    return { ok: true, status: 'Found', matches, note: how, rootFound, nameFound };
 }
 
 /** One Google Maps search for `query`, keeping only listings whose website is exactly `domain`. */
-async function searchForDomain(query, domain, cfg) {
+async function searchForDomain(query, domain, cfg, slot = 0) {
     const searchUrl = `https://www.google.com/maps/search/${encodeURIComponent(query)}?hl=en`;
-    const first = await scrapeRow(searchUrl, cfg, 'GMB_DOMAIN_LOOK');
+    const first = await scrapeRow(searchUrl, cfg, 'GMB_DOMAIN_LOOK', slot);
     if (first.aborted) return first;
     if (!first.kind) return { ok: false, status: first.status || 'Failed: search page did not load', note: first.note || '' };
 
@@ -365,7 +416,7 @@ async function searchForDomain(query, domain, cfg) {
         // The results list already holds each listing's rating and website: no need to open it.
         if (c.result && c.result.ok) { if (normDomain(c.result.website) === domain) matches.push(toMatch(c.result)); continue; }
         await sleep(1500 + Math.random() * 1500);
-        const res = await scrapeRow(c.url, cfg, 'GMB_DOMAIN_LOOK');
+        const res = await scrapeRow(c.url, cfg, 'GMB_DOMAIN_LOOK', slot);
         if (res.aborted) return res;
         if (res.kind !== 'place' || !res.ok) return { ok: false, status: res.status || 'Failed: listing did not load', note: `while opening "${c.name}"` };
         if (normDomain(res.website) !== domain) continue; // re-checked on the listing itself
@@ -400,6 +451,7 @@ function applyResult(row, res, cfg) {
         row.rating = res.rating;
         row.reviews = res.reviews;
         if (res.matches) row.matches = res.matches; // domain mode: one entry per listing found
+        if (res.rootFound) { row.rootFound = res.rootFound; row.nameFound = res.nameFound; } // domain mode: 'Yes' / 'No'
         return;
     }
     row.attempts++;
@@ -407,73 +459,132 @@ function applyResult(row, res, cfg) {
     if (row.attempts > cfg.maxRetries) row.status = 'failed'; // else stays 'pending' for a retry
 }
 
-async function pump() {
-    if (pumping) return;
-    pumping = true;
-    try {
-        while (true) {
-            const st = await loadState();
-            if (st.run !== 'running') break;
-            const next = pickNext(st.rows);
-            if (!next) {
-                await updateState((s) => { s.run = 'done'; s.message = 'Finished. Download the CSV files below.'; });
-                await closeWorkerTab(true);
-                break;
-            }
+const rowKey = (r) => `${r.kind}|${r.url}`;
 
-            // Same URL / domain already done in this list? Reuse it instead of visiting again.
-            const twin = st.rows.find((r) => r.n !== next.n && r.kind === next.kind && r.url === next.url && DONE_STATUSES.includes(r.status));
-            if (twin) {
-                await updateState((s) => {
-                    const row = s.rows.find((r) => r.n === next.n);
-                    if (row) applyResult(row, { ok: true, status: twin.status, rating: twin.rating, reviews: twin.reviews, matches: twin.matches, name: twin.name, finalUrl: twin.finalUrl, note: 'copied from duplicate' }, s.config);
-                });
-                continue;
-            }
+/**
+ * One worker tab's loop. Several of these run at once (one per tab), all taking
+ * rows from the same queue. A row is claimed in `inFlight` while a tab works on
+ * it, and a row whose URL / domain another tab is busy with waits, so the
+ * duplicate check below can copy the result instead of visiting it twice.
+ */
+async function workerLoop(slot) {
+    const startAt = Date.now() + slot * WORKER_STAGGER_MS + Math.random() * 1000;
+    while (Date.now() < startAt && !abort) await sleep(250);
+    while (!abort) {
+        const st = await loadState();
+        if (st.run !== 'running' && st.run !== 'captcha') break;
+        // While a CAPTCHA is open, do not start new lookups in the other tabs.
+        if (captchaSlots.size && !captchaSlots.has(slot)) { await sleep(1000); continue; }
 
-            const res = next.kind === 'domain'
-                ? await scrapeDomainRow(next.url, st.config)
-                : await scrapeRow(next.url, st.config);
+        const busy = new Set(inFlight.values());
+        const next = pickNext(st.rows.filter((r) => !inFlight.has(r.n) && !busy.has(rowKey(r))));
+        if (!next) {
+            if (!st.rows.some((r) => r.status === 'pending')) break; // nothing left at all
+            if (!inFlight.size) break;  // pending rows exist but none is claimable
+            await sleep(1000);          // another tab may hand a row back for a retry
+            continue;
+        }
+
+        // Same URL / domain already done in this list? Reuse it instead of visiting again.
+        const twin = st.rows.find((r) => r.n !== next.n && r.kind === next.kind && r.url === next.url && DONE_STATUSES.includes(r.status));
+        if (twin) {
+            await updateState((s) => {
+                const row = s.rows.find((r) => r.n === next.n);
+                if (row && row.status === 'pending') applyResult(row, { ok: true, status: twin.status, rating: twin.rating, reviews: twin.reviews, matches: twin.matches, rootFound: twin.rootFound, nameFound: twin.nameFound, name: twin.name, finalUrl: twin.finalUrl, note: 'copied from duplicate' }, s.config);
+            });
+            continue;
+        }
+
+        inFlight.set(next.n, rowKey(next));
+        let res;
+        try {
+            res = next.kind === 'domain'
+                ? await scrapeDomainRow(next.url, st.config, slot)
+                : await scrapeRow(next.url, st.config, 'GMB_SCRAPE', slot);
             if (res.aborted) break;
             await updateState((s) => {
                 const row = s.rows.find((r) => r.n === next.n);
                 if (row && row.status === 'pending') applyResult(row, res, s.config);
             });
+        } finally {
+            inFlight.delete(next.n);
+        }
 
-            // Random pause between lookups, in short slices so Stop/Pause react quickly.
-            const lo = Math.max(0, Number(st.config.minDelaySec) || 0);
-            const hi = Math.max(lo, Number(st.config.maxDelaySec) || 0);
-            const until = Date.now() + (lo + Math.random() * (hi - lo)) * 1000;
-            while (Date.now() < until && !abort) {
-                await sleep(500);
-                const now = await loadState(); // also keeps the worker awake
-                if (now.run !== 'running') break;
+        // Random pause between lookups, in short slices so Stop/Pause react quickly.
+        const lo = Math.max(0, Number(st.config.minDelaySec) || 0);
+        const hi = Math.max(lo, Number(st.config.maxDelaySec) || 0);
+        const until = Date.now() + (lo + Math.random() * (hi - lo)) * 1000;
+        while (Date.now() < until && !abort) {
+            await sleep(500);
+            const now = await loadState(); // also keeps the service worker awake
+            if (now.run !== 'running') break;
+        }
+    }
+}
+
+async function pump() {
+    if (pumping) return;
+    pumping = true;
+    try {
+        while (!abort) {
+            const st = await loadState();
+            if (st.run !== 'running') break;
+            const n = clampTabs(st.config.tabCount);
+            for (let s = n; s < MAX_TABS; s++) await closeWorkerTab(s); // tab count was lowered
+            await Promise.all(Array.from({ length: n }, (_, slot) => workerLoop(slot)));
+
+            const after = await loadState();
+            if (abort || after.run !== 'running') break;
+            if (!after.rows.some((r) => r.status === 'pending')) {
+                await updateState((s) => { s.run = 'done'; s.message = 'Finished. Download the CSV files below.'; });
+                await closeWorkerTabs();
+                break;
             }
+            // Rows are still pending (a retry came back late): run the pool again.
         }
     } finally {
         pumping = false;
+        inFlight.clear();
     }
 }
 
 // ------------------------------ commands ------------------------------------
 
 /**
- * One background tab does all the work. It sits in a collapsed tab group called
- * "GMB scraper" in the window you were last using, so it never takes focus and
- * stays out of the way. It is reused for every link and closed when the run ends.
+ * Worker tabs (1 to MAX_TABS, see tabCount) sit in one collapsed tab group called
+ * "GMB scraper" in the window you were last using, so they never take focus and
+ * stay out of the way. Each is reused for every link it takes and closed when the
+ * run ends. Tab creation is serialised so all tabs land in the same group.
  */
-async function ensureWorkerTab() {
-    const stored = (await chrome.storage.local.get('gmbWorkerTab')).gmbWorkerTab;
+let tabChain = Promise.resolve();
+function ensureWorkerTab(slot = 0) {
+    const p = tabChain.then(() => openWorkerTab(slot));
+    tabChain = p.catch(() => {});
+    return p;
+}
+
+async function openWorkerTab(slot) {
+    const key = tabKey(slot);
+    const stored = workerTabIds[slot] || (await chrome.storage.local.get(key))[key];
     if (stored) {
-        try { await chrome.tabs.get(stored); workerTabId = stored; return stored; } catch (e) { /* user closed it */ }
+        try { await chrome.tabs.get(stored); workerTabIds[slot] = stored; return stored; } catch (e) { /* user closed it */ }
     }
     let tab;
-    const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+    // Join the window and group of a sibling worker tab if there is one.
+    let sibling = null;
+    for (const id of Object.values(workerTabIds)) {
+        try { sibling = await chrome.tabs.get(id); break; } catch (e) { /* gone */ }
+    }
+    const win = sibling ? { id: sibling.windowId } : await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
     if (win) {
         tab = await chrome.tabs.create({ windowId: win.id, url: 'about:blank', active: false });
         try {
-            const groupId = await chrome.tabs.group({ tabIds: tab.id, createProperties: { windowId: win.id } });
-            await chrome.tabGroups.update(groupId, { title: 'GMB scraper', color: 'grey', collapsed: true });
+            if (sibling && sibling.groupId !== undefined && sibling.groupId !== -1) {
+                await chrome.tabs.group({ tabIds: tab.id, groupId: sibling.groupId });
+            } else {
+                const groupId = await chrome.tabs.group({ tabIds: tab.id, createProperties: { windowId: win.id } });
+                await chrome.tabGroups.update(groupId, { title: 'GMB scraper', color: 'grey', collapsed: true });
+            }
         } catch (e) { /* tab groups not available: it stays a normal background tab */ }
     } else {
         // No browser window open at all: use a minimized one
@@ -482,12 +593,12 @@ async function ensureWorkerTab() {
     }
     // Keep Chrome's Memory Saver from unloading it between links
     try { await chrome.tabs.update(tab.id, { autoDiscardable: false, muted: true }); } catch (e) { /* older Chrome */ }
-    workerTabId = tab.id;
-    await chrome.storage.local.set({ gmbWorkerTab: tab.id });
+    workerTabIds[slot] = tab.id;
+    await chrome.storage.local.set({ [key]: tab.id });
     return tab.id;
 }
 
-/** Bring the worker tab forward (only for a CAPTCHA, which needs you). */
+/** Bring a worker tab forward (only for a CAPTCHA, which needs you). */
 async function showWorkerTab(t) {
     try {
         if (t.groupId !== undefined && t.groupId !== -1) await chrome.tabGroups.update(t.groupId, { collapsed: false });
@@ -496,27 +607,35 @@ async function showWorkerTab(t) {
     } catch (e) { /* window may be gone */ }
 }
 
-async function closeWorkerTab() {
-    const got = await chrome.storage.local.get(['gmbWorkerTab', 'gmbWorkerWin']);
-    for (const id of [workerTabId, got.gmbWorkerTab]) {
+async function closeWorkerTab(slot) {
+    const key = tabKey(slot);
+    const stored = (await chrome.storage.local.get(key))[key];
+    for (const id of new Set([workerTabIds[slot], stored])) {
         if (id) { try { await chrome.tabs.remove(id); } catch (e) { /* gone */ } }
     }
-    workerTabId = null;
-    await chrome.storage.local.remove('gmbWorkerTab');
-    if (got.gmbWorkerWin) { // separate worker window from the earlier version
-        try { await chrome.windows.remove(got.gmbWorkerWin); } catch (e) { /* gone */ }
-        await chrome.storage.local.remove('gmbWorkerWin');
-    }
+    delete workerTabIds[slot];
+    await chrome.storage.local.remove(key);
+}
+
+async function closeWorkerTabs() {
+    for (let s = 0; s < MAX_TABS; s++) await closeWorkerTab(s);
+    captchaSlots.clear();
+    captchaOwner = null;
+    // Leftovers from earlier versions: one worker tab, or a separate worker window.
+    const got = await chrome.storage.local.get(['gmbWorkerTab', 'gmbWorkerWin']);
+    if (got.gmbWorkerTab) { try { await chrome.tabs.remove(got.gmbWorkerTab); } catch (e) { /* gone */ } }
+    if (got.gmbWorkerWin) { try { await chrome.windows.remove(got.gmbWorkerWin); } catch (e) { /* gone */ } }
+    await chrome.storage.local.remove(['gmbWorkerTab', 'gmbWorkerWin']);
 }
 
 async function handleCommand(msg) {
     switch (msg.cmd) {
         case 'load': // replace the queue with a new list
             abort = true;
-            await closeWorkerTab();
+            await closeWorkerTabs();
             await updateState((st) => {
                 st.rows = msg.rows.map((r, i) => ({
-                    n: i, kind: r.kind || 'link', id: r.id, url: r.url, status: 'pending', statusText: '', attempts: 0, matches: null,
+                    n: i, kind: r.kind || 'link', id: r.id, url: r.url, status: 'pending', statusText: '', attempts: 0, matches: null, rootFound: '', nameFound: '',
                     rating: null, reviews: null, name: '', finalUrl: '', checkedAt: '', note: ''
                 }));
                 st.run = 'idle';
@@ -538,7 +657,7 @@ async function handleCommand(msg) {
         case 'stop': // drops the link in progress (it stays pending)
             abort = true;
             await updateState((st) => { st.run = 'stopped'; st.message = 'Stopped. Finished rows are kept.'; });
-            await closeWorkerTab(true);
+            await closeWorkerTabs();
             chrome.action.setBadgeText({ text: '' });
             return { ok: true };
 
@@ -551,7 +670,7 @@ async function handleCommand(msg) {
 
         case 'clear':
             abort = true;
-            await closeWorkerTab(true);
+            await closeWorkerTabs();
             await updateState((st) => { st.rows = []; st.run = 'idle'; st.message = ''; });
             return { ok: true };
 
@@ -578,7 +697,7 @@ chrome.runtime.onInstalled.addListener(() => {
 
 // After a browser restart do not start opening tabs unasked: wait for Resume.
 chrome.runtime.onStartup.addListener(async () => {
-    await closeWorkerTab(true);
+    await closeWorkerTabs();
     await updateState((st) => {
         if (st.run === 'running' || st.run === 'captcha') { st.run = 'paused'; st.message = 'Browser was restarted. Press Resume to continue.'; }
     });
@@ -590,7 +709,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     const st = await loadState();
     if (st.run === 'running') {
         // The worker was suspended mid-queue: tidy up and carry on.
-        await closeWorkerTab();
+        await closeWorkerTabs();
         abort = false;
         pump();
     } else if (st.run === 'captcha') {

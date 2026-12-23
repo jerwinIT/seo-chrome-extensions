@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swarm Exporter</title>
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ TOP BAR ============ -->
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2l2.6 6.3L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.7z"/></svg>
+      </div>
+      <div>
+        <div class="name">Swarm Exporter</div>
+        <div class="tag">Ahrefs Backlinks + Overview, many domains at once</div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="status" id="status" data-s="ready"><span class="dot"></span><span id="statusText">Ready</span></div>
+    <button class="btn ghost" id="ahrefsBtn" title="Opens Ahrefs in a new tab so you can check you're signed in">
+      <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0"/></svg>Check Ahrefs login</button>
+    <button class="btn ghost" id="folderBtn" title="Opens your Downloads folder (files are in AhrefsSwarm)">
+      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open downloads</button>
+  </header>
+
+  <!-- ============ SETUP (left) ============ -->
+  <aside class="setup" id="setup">
+
+    <section class="step">
+      <div class="step-h"><h2><label for="site">Site</label></h2></div>
+      <input class="site" id="site" type="text" spellcheck="false" autocomplete="off" placeholder="app.ahrefs.com" aria-describedby="siteHint">
+      <div class="hint" id="siteHint"></div>
+    </section>
+
+    <section class="step">
+      <div class="step-h"><span class="num">1</span><h2>Domains</h2>
+        <span class="count" id="dcount">0</span>
+        <button class="link-btn" id="clearBtn" title="Empty the list">Clear</button>
+      </div>
+      <textarea id="domains" spellcheck="false" placeholder="Paste domains here, one per line&#10;example.com&#10;https://another-site.com/"></textarea>
+      <div class="hint" id="domHint">Paste URLs, commas or spaces: it cleans them up and removes duplicates.</div>
+      <div class="bad-list" id="badList"></div>
+    </section>
+
+    <section class="step">
+      <div class="step-h"><span class="num">2</span><h2>What to export</h2></div>
+
+      <div class="kind on" data-k="backlinks" role="checkbox" tabindex="0" aria-checked="true">
+        <span class="tick" aria-hidden="true"></span>
+        <div class="kind-body">
+          <b>Backlinks</b>
+          <small>All rows · CSV (UTF-16) · Ahrefs' own file, saved as-is</small>
+        </div>
+      </div>
+
+      <div class="kind on" data-k="overview" role="checkbox" tabindex="0" aria-checked="true">
+        <span class="tick" aria-hidden="true"></span>
+        <div class="kind-body">
+          <b>Overview</b>
+          <small id="ovDesc">Changes: last month · Organic keywords · Daily</small>
+        </div>
+      </div>
+
+      <div class="sub-opts" id="ovOpts">
+        <div class="opt-row">
+          <span class="opt-label">Chart interval</span>
+          <div class="seg2" id="interval" role="radiogroup">
+            <button type="button" data-v="Daily" class="on" role="radio">Daily</button>
+            <button type="button" data-v="Weekly" role="radio">Weekly</button>
+          </div>
+        </div>
+        <label class="switch"><input type="checkbox" id="optShot" checked><i></i>
+          <span><b>Screenshot</b><small>Save a picture of each overview page</small></span></label>
+      </div>
+    </section>
+
+    <section class="step">
+      <div class="step-h"><span class="num">3</span><h2>Speed</h2><span class="count soft" id="wlabel">3 tabs</span></div>
+      <div class="seg" id="seg" role="radiogroup" aria-label="Tabs at the same time"></div>
+      <div class="hint" id="segHint">Tabs working at the same time. 3–4 is the sweet spot for one account.</div>
+      <label class="switch"><input type="checkbox" id="optBoost" checked><i></i>
+        <span><b>Speed boost</b><small>Flips through the swarm tabs so Chrome doesn't slow them down. Pick any other tab to pause it.</small></span></label>
+    </section>
+
+    <div class="launch">
+      <div class="plan" id="plan">Add domains to begin</div>
+      <button class="btn primary big" id="startBtn"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Start swarm</button>
+      <button class="btn danger big" id="stopBtn" hidden><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>Stop</button>
+    </div>
+
+    <details class="help">
+      <summary>How it works &amp; tips</summary>
+      <ol>
+        <li>It runs in <b>this Chrome window</b>, in a collapsed “🐝 Swarm” tab group. Leave those tabs alone.</li>
+        <li>Keep the window <b>open, not minimized</b>: screenshots need it.</li>
+        <li>You can close this page while it runs. Click the extension icon to come back.</li>
+        <li>Files: <b>Downloads › AhrefsSwarm › run date › Backlinks / Overview / Screenshots</b>.</li>
+        <li>Every file is checked before it's marked Done (right domain, all columns, not a duplicate).</li>
+      </ol>
+    </details>
+  </aside>
+
+  <!-- ============ RUN (right) ============ -->
+  <main class="run">
+
+    <!-- big status banner -->
+    <section class="hero" id="hero" data-s="idle">
+      <div class="hero-icon" id="heroIcon" aria-hidden="true">🐝</div>
+      <div class="hero-text">
+        <h1 id="heroTitle">Ready when you are</h1>
+        <p id="heroSub">Paste your domains on the left, pick the exports, and press Start swarm.</p>
+      </div>
+      <div class="hero-actions" id="heroActions"></div>
+    </section>
+
+    <!-- numbers -->
+    <section class="kpis">
+      <div class="kpi" data-k="done"><span class="k">Done</span><span class="v" id="kDone">0</span><span class="s" id="kDoneS">passed every check</span></div>
+      <div class="kpi" data-k="warn"><span class="k">Check these</span><span class="v" id="kWarn">0</span><span class="s">saved, with a note</span></div>
+      <div class="kpi" data-k="bad"><span class="k">Failed</span><span class="v" id="kBad">0</span><span class="s">nothing saved</span></div>
+      <div class="kpi" data-k="left"><span class="k">Left</span><span class="v" id="kLeft">0</span><span class="s" id="kLeftS">of 0 exports</span></div>
+      <div class="kpi" data-k="time"><span class="k">Time</span><span class="v" id="kTime">0:00</span><span class="s" id="kEta">–</span></div>
+    </section>
+
+    <!-- progress bar, coloured by result -->
+    <div class="pbar" id="pbar" title="Green = done · Amber = check · Red = failed · Blue = working">
+      <i class="seg-ok"></i><i class="seg-warn"></i><i class="seg-bad"></i><i class="seg-run"></i>
+    </div>
+
+    <!-- tabs at work -->
+    <div class="lanes" id="lanes"></div>
+
+    <!-- results table -->
+    <section class="card">
+      <div class="card-h">
+        <div class="filters" id="filters" role="tablist">
+          <button class="f on" data-f="all">All <span id="fAll">0</span></button>
+          <button class="f" data-f="attn">Needs attention <span id="fAttn">0</span></button>
+          <button class="f" data-f="done">Done <span id="fDone">0</span></button>
+          <button class="f" data-f="active">In progress <span id="fActive">0</span></button>
+        </div>
+        <div class="spacer"></div>
+        <input class="search" id="search" type="search" placeholder="Find a domain…">
+        <button class="btn ghost sm" id="copyBtn" title="Copies a table you can paste into Google Sheets or Excel">
+          <svg viewBox="0 0 24 24"><path d="M8 8h11v11H8zM5 5h11v2H7v9H5z"/></svg>Copy results</button>
+      </div>
+      <div class="legend">
+        <span><i class="ic ok"></i>Done</span><span><i class="ic warn"></i>Done, check the note</span>
+        <span><i class="ic failed"></i>Failed</span><span><i class="ic running"></i>Working</span><span><i class="ic queued"></i>Waiting</span>
+        <span class="spacer"></span><span class="hint" id="outdir"></span>
+      </div>
+      <div id="tableWrap" class="table-wrap">
+        <div class="empty">
+          <div class="empty-art" aria-hidden="true">🐝</div>
+          <b>No run yet</b>
+          <span>Your domains will show up here with a live status for each export.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- detail drawer -->
+<div class="drawer-back" id="drawerBack"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-h">
+    <div><div class="drawer-dom" id="dTitle"></div><div class="hint" id="dSub"></div></div>
+    <button class="icon-btn" id="dClose" title="Close">✕</button>
+  </div>
+  <div class="drawer-body" id="dBody"></div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="modal" id="modal"><div class="box"><p class="err" id="modalErr"></p><img id="modalImg" alt=""><div class="hint">Click anywhere to close</div></div></div>
+<script src="dashboard.js"></script>
+</body>
+</html>
